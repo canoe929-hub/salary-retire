@@ -48,7 +48,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 </style>
 <header class="top band" style="padding-bottom:0">
   <div class="row1">
-    <div><h1>薪資與退休規劃</h1><p class="sub">每月記錄 → 年度薪資結構 → 推導退休金與資產</p></div>
+    <div><h1>薪資與退休規劃</h1><p class="sub">每月記錄 → 年度薪資結構 → 推導退休金與資產</p><p class="sub" id="ver" style="font-size:13px;margin-top:2px;opacity:.85"></p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><select class="dbtn" id="pal" aria-label="配色" style="background:transparent"><option value="jade">配色：翡翠曙光</option><option value="forest">配色：森林綠金</option><option value="morandi">配色：莫蘭迪綠</option><option value="navy">配色：經典深藍</option></select><button class="dbtn" data-a="data">資料備份／匯入</button></div>
   </div>
   <div class="kpis" id="kpis"></div>
@@ -106,7 +106,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;backgr
 
 <script>
 {
-const K='salaryRetire.v1',UK='salaryRetire.ui';
+const K='salaryRetire.v1',UK='salaryRetire.ui',APPV='網頁 v3.0（2026-12-11）';
 const SEED=/*SEED*/null;
 const now=new Date(),CY=now.getFullYear()-1911,CM=now.getMonth()+1;
 function rng(a,s,n){return Array.from({length:n},(_,i)=>a+s*i)}
@@ -375,6 +375,7 @@ function render(){ST=null;applyPal();for(const k in PC)delete PC[k];
  for(const t of ['sal','ret'])document.getElementById('t-'+t).setAttribute('aria-selected',ui.tab===t);
  document.getElementById('subnav').innerHTML=SUBS[ui.tab].map(s=>s==='|'?'<span class="sep"></span>':`<button data-a="sub" data-v="${s[0]}" aria-current="${ui.sub===s[0]}">${s[1]}</button>`).join('');
  document.getElementById('kpis').innerHTML=kpis();
+ {const rs=D.rates.slice().sort((a,b)=>PI(a.d)-PI(b.d)),lr=rs[rs.length-1];document.getElementById('ver').textContent=`${APPV}・薪給表 ${Object.keys(PT()).length&&lr?lr.d+' 起':'未載入'}`}
  {const ss=snaps(),l=ss[ss.length-1],nx=l?fromI(PI(l.d)+3):null,e=document.getElementById('due'),on=nx&&I(nx.y,nx.m)<=I(CY,CM)&&!(ui.tab==='ret'&&ui.sub==='as');e.classList.toggle('on',!!on);if(on)e.textContent=`本季資產該記錄了（${nx.y+1911}/${String(nx.m).padStart(2,'0')}）→ 點這裡新增一期`}
  const V={ov:vOverview,rec:vRecord,yr:vYear,lv:vLeave,tb:vTable,pr:vPromo,pl:vPlan,pn:vPension,as:vAssets,dc:vDca,
   fee:()=>vGrid('fee','每月雜費（從薪資扣除）','公會費、福利金、保險等每月薪資單上的扣款。'),ot:()=>vGrid('ot','加班費','加班費＝月薪 ÷ 240 × 4/3 × 時數。'),teller:()=>vGrid('teller','出納津貼','擔任出納期間的每月津貼。'),int:()=>vGrid('int','行存息','行員儲蓄存款利息，每月入帳。')};
