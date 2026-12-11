@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>薪資與退休規劃</title>
+<meta name="claude:search" content="個人薪資紀錄與退休規劃工具：按月記錄月薪、加班費、津貼、利息與雜費，按年記錄各項獎金，自動彙整年薪、cash 與 net 年薪。依職等級與薪點推估未來薪資，連動推導退休金（勞基法基數、公保養老）與金融資產成長、達標年份。翡翠綠配曙光橘，像一份個人薪資帳冊加退休試算表。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 冷靜的財務工作台，像報社圖表組做的個人帳冊
+   IDEA: 一本薪資存摺＋退休試算單，上半張是年薪長條，下半張是資產曲線
+   PICTURE: 年薪長條圖（實績實心、預估虛框）與資產成長曲線＋目標線
+   COLOUR and TYPE: 翡翠綠色帶象徵欣欣向榮、白色面板、曙光橘標結果（可切換配色）；Red Hat Display/Text
+   LAYOUT: 頂部色帶放關鍵數字與兩大頁籤，下方子頁籤＋單欄面板，手機堆疊 */
+:root{color-scheme:light dark}
+:root,:root[data-pal=jade]{--bg:light-dark(#f2f7f5,#0a1c1b);--pn:light-dark(#fff,#112a28);--ink:light-dark(#13211f,#e5f2ef);--mu:light-dark(#56706b,#98b6b0);--ln:light-dark(#d6e7e3,#21413d);--band:#0b5e57;--ac:light-dark(#d4572a,#ff9a6b);--bl:light-dark(#139c86,#4fd3b8);--bl2:light-dark(#cdeee6,#1b4a43);--ip:light-dark(#f5faf9,#0d2321);--pjb:light-dark(#eef7f5,#14302d);--kb:#084a44;--kg:#2a7d73;--tl:#c8ebe4;--tb:#084a44;--hot:#ffb38a;--db:#6cbdb0}
+:root[data-pal=forest]{--bg:light-dark(#eef6ef,#0c1f16);--pn:light-dark(#fff,#13291e);--ink:light-dark(#14231a,#e6f2ea);--mu:light-dark(#587062,#9bb8a6);--ln:light-dark(#d5e6d9,#24402f);--band:#0f5e3e;--ac:light-dark(#b57600,#f2c14e);--bl:light-dark(#239a5c,#5fd08f);--bl2:light-dark(#cdeed9,#1f4a33);--ip:light-dark(#f5faf6,#0f2318);--pjb:light-dark(#f0f8f2,#173322);--kb:#0b4b31;--kg:#2c7a55;--tl:#cfe9d8;--hot:#f6c94e;--db:#6fb08b}
+:root[data-pal=morandi]{--bg:light-dark(#e9ece4,#1c221d);--pn:light-dark(#fbfbf8,#262e28);--ink:light-dark(#232a24,#e9ede6);--mu:light-dark(#66705f,#a3ad9f);--ln:light-dark(#d9ded3,#38423a);--band:#6f8471;--ac:#b5646b;--bl:light-dark(#5f7f8c,#9ab7c2);--bl2:light-dark(#d3dfe2,#3a4d53);--ip:light-dark(#f3f5ef,#1f2621);--pjb:light-dark(#f0f3ec,#2c352e);--kb:#5d7160;--kg:#8a9c8b;--tl:#e3eadf;--hot:#f6d3cf;--db:#c9d5c6}
+:root[data-pal=navy]{--bg:light-dark(#eef1f7,#070f26);--pn:light-dark(#fff,#0f1b3d);--ink:light-dark(#111a2e,#e8edf8);--mu:light-dark(#5b6680,#9aa6c4);--ln:light-dark(#dde3ee,#22305a);--band:#0b1f4b;--ac:#e0115f;--bl:light-dark(#2f5fd0,#7aa2ff);--bl2:light-dark(#c9d6f5,#2b3f78);--ip:light-dark(#f6f8fc,#0a1430);--pjb:light-dark(#f3f6fd,#13224a);--kb:#102a63;--kg:#2a3f78;--tl:#b9c6e6;--hot:#ff5c93;--db:#5d74b0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Red Hat Display","PingFang TC","Microsoft JhengHei",sans-serif}
+.num,td,input[type=number]{font-variant-numeric:tabular-nums}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
+button,select,input{font:inherit;color:inherit}
+input,select{font-size:16px;background:var(--ip);border:1px solid var(--ln);border-radius:8px;padding:8px 10px;min-height:40px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--band);color:#fff}
+.top .row1{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.top h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:800}
+.top .sub{color:var(--tl);margin:6px 0 0;font-size:15px}
+.dbtn option{color:#111}.dbtn{background:transparent;font-size:15px;border:1px solid var(--db);color:#fff;border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--kg);border-radius:12px;overflow:hidden;margin-top:20px}
+.kpi{background:var(--kb);padding:14px 16px}
+.kpi .l{font-size:13px;color:var(--tl)}.kpi .v{font:800 clamp(22px,3vw,30px)/1.1 "Red Hat Display",sans-serif;margin-top:4px;white-space:nowrap}
+.kpi .s{font-size:13px;color:var(--tl);margin-top:2px}.kpi.hot .v{color:var(--hot)}
+.tabs{display:flex;gap:8px;margin-top:20px}
+.tabs button{flex:1;border:0;border-radius:12px 12px 0 0;padding:14px;font:700 18px "Red Hat Display",sans-serif;background:var(--kb);color:var(--tl);cursor:pointer;min-height:52px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="top band" style="padding-bottom:0">
+  <div class="row1">
+    <div><h1>薪資與退休規劃</h1><p class="sub">每月記錄 → 年度薪資結構 → 推導退休金與資產</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><select class="dbtn" id="pal" aria-label="配色" style="background:transparent"><option value="jade">配色：翡翠曙光</option><option value="forest">配色：森林綠金</option><option value="morandi">配色：莫蘭迪綠</option><option value="navy">配色：經典深藍</option></select><button class="dbtn" data-a="data">資料備份／匯入</button></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="tabs" role="tablist"><button data-a="tab" data-v="sal" id="t-sal">薪資結構</button><button data-a="tab" data-v="ret" id="t-ret">退休規劃</button></div>
+</header>
+
+<style>
+.subnav{display:flex;gap:6px;overflow-x:auto;padding:12px max(4vw,14px) 4px;scrollbar-width:thin}
+.subnav button{flex:none;border:1px solid var(--ln);background:var(--pn);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;font-size:15px;white-space:nowrap}
+.subnav button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.subnav .sep{flex:none;width:1px;background:var(--ln);margin:6px 4px}
+main{padding:8px max(4vw,14px) 60px;max-width:1240px;margin:0 auto}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:clamp(14px,2.4vw,24px);margin-top:14px}
+.pn h2{margin:0 0 4px;font-size:22px;line-height:1.2}.pn h3{margin:18px 0 8px;font-size:17px}
+.hint{color:var(--mu);font-size:14px;margin:2px 0 10px}
+.fig{position:relative;min-height:300px;margin-top:10px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mu)}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}
+th{font-weight:700;color:var(--mu);font-size:13px}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--pn);z-index:1}
+tr.em td{font-weight:700}tr.net td{font-weight:800;color:var(--ac)}tr.neg td{color:var(--mu)}
+td.pj,th.pj{background:var(--pjb);font-style:italic;color:var(--mu)}
+td.cur{outline:2px solid var(--ac);outline-offset:-2px;font-weight:700}
+td input,th input{width:96px;text-align:right;min-height:36px;padding:6px 8px}
+td input.w,th input.w{width:150px;text-align:left}td input.s,th input.s{width:64px}th input.d,td input.d{width:92px;text-align:center}td input.m{width:112px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 14px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:14px}.fld span{color:var(--mu)}.fld small{color:var(--mu);font-size:13px}
+.fld input,.fld select{width:100%}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.b{border:1px solid var(--ln);background:var(--pn);border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer}
+.b.p{background:var(--band);color:#fff;border-color:var(--band)}.b.x{min-height:36px;padding:4px 10px;color:var(--mu)}
+.ck{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}.ck input{min-height:0;width:20px;height:20px}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:8px}
+.res div{border-left:3px solid var(--bl);padding:4px 12px}.res .k{font-size:13px;color:var(--mu)}.res .v{font:800 24px/1.2 "Red Hat Display",sans-serif;white-space:nowrap}
+.res .hot{border-color:var(--ac)}.res .hot .v{color:var(--ac)}
+.bar{height:10px;background:var(--ln);border-radius:5px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--ac)}
+.note{font-size:14px;color:var(--mu);background:var(--ip);border-radius:10px;padding:10px 14px;margin-top:12px}
+.note b{color:var(--ink)}
+.dots{display:grid;grid-template-columns:5em repeat(12,minmax(0,1fr));gap:3px;font-size:12px;align-items:center}
+.dots i{height:14px;border-radius:3px;background:var(--ln)}.dots i.on{background:var(--bl)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+.ov{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:8}.ov.on{display:flex}
+.ov .pn{max-width:640px;width:100%;max-height:90vh;overflow:auto}
+textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;background:var(--ip);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:8px}
+@media(max-width:600px){table{font-size:13px}td input{width:84px}td input.w{width:112px}td input.m{width:104px}.res .v{font-size:20px}}
+</style>
+<nav class="subnav" id="subnav"></nav>
+<main id="view"><div class="pn">載入中…</div></main>
+<div id="toast"></div>
+<div class="ov" id="ov"><div class="pn" id="ovb"></div></div>
+
+<script>
+{
+const K='salaryRetire.v1',UK='salaryRetire.ui';
+const SEED=/*SEED*/null;
+const now=new Date(),CY=now.getFullYear()-1911,CM=now.getMonth()+1;
+function rng(a,s,n){return Array.from({length:n},(_,i)=>a+s*i)}
+const PTS={15:[2100,2145,2190,2235,2280],14:[1840,1900,1960,2020,2080],13:rng(1620,50,9),12:rng(1400,45,13),11:rng(1205,40,15),10:rng(1030,35,15),9:rng(900,30,15),8:rng(780,25,15),7:rng(660,20,15),6:[550,570,590,610,630,650,670,690,710,730,750,775,800,825,850],5:[480,495,510,525,540,555,570,585,600,615,630,650,670,690,710]};
+const TT={15:'副總經理、總稽核',14:'處長、部經理',13:'副處長、分行經理',12:'副處長、高級襄理',11:'科長、中級襄理',10:'初級襄理、初級專員',9:'領組',8:'高級辦事員',7:'中級辦事員',6:'初級辦事員',5:'助理辦事員'};
+const RATES=[['107/01',[75.22,69.8,53.28,60.18]],['108/01',[76.01,70.59,56.38,63.99]],['109/01',[76.8,71.38,59.48,67.79]],['110/01',[79.11,73.52,61.26,69.82]],['112/01',[83.07,77.2,64.32,73.3]],['114/03',[86.3928,80.288,66.8928,76.232]]].map(([d,r])=>({d,r,note:''}));
+const CATS=['投資','存款','保險','海外券商'];
+const DEF=()=>({v:1,years:{},grades:[],rates:JSON.parse(JSON.stringify(RATES)),assets:{accounts:[],snaps:[]},dca:[],
+ cfg:{birth:'75/01',hire:'110/01',military:0,retire:'135/01',autoStep:true,rateG:2,bonusMul:null},
+ plan:{ret:5,mode:'rate',saveRate:30,dcaG:3,target:25000000,wd:4,cats:CATS.slice(),pensionIn:false,finalSal:null,ot:null,leaveAnnual:null,baoPay:57220,mutual:150000,gbMonths:null,spend:60000,infl:2}});
+let D=null;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!D)D=SEED?JSON.parse(JSON.stringify(SEED)):DEF();
+function fix(d){const b=DEF();for(const k in b)if(d[k]==null)d[k]=b[k];d.cfg={...b.cfg,...d.cfg};d.plan={...b.plan,...d.plan};d.assets.accounts=d.assets.accounts||[];d.assets.snaps=d.assets.snaps||[];return d}
+fix(D);
+let ui={tab:'sal',sub:'ov',ry:CY,rm:CM,ey:CY,showProj:true,rs:-1};
+try{ui={...ui,...JSON.parse(localStorage.getItem(UK)||'{}')}}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('無法儲存到瀏覽器，請記得匯出備份')}}
+function saveUI(){try{localStorage.setItem(UK,JSON.stringify(ui))}catch(e){}}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1800)}
+
+/* ---------- helpers ---------- */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=s=>{const a=String(s||'').split('/').map(Number);let y=a[0]||0;if(y>1000)y-=1911;return{y,m:a[1]||1}};
+const I=(y,m)=>y*12+m-1, fromI=i=>({y:Math.floor(i/12),m:i%12+1}), PI=s=>{const q=P(s);return I(q.y,q.m)};
+const num=v=>v===null||v===undefined||v===''||isNaN(+v)?null:+v;
+const sum=a=>(a||[]).reduce((s,v)=>s+(+v||0),0), cnt=a=>(a||[]).filter(v=>v!==null&&v!==undefined&&v!=='').length;
+const f0=n=>n==null||!isFinite(n)?'–':Math.round(n).toLocaleString('en-US');
+const wan=n=>n==null||!isFinite(n)?'–':(Math.abs(n)>=1e8?(n/1e8).toFixed(2)+' 億':Math.round(n/1e4).toLocaleString('en-US')+' 萬');
+const ymS=(y,m)=>`${y}/${String(m).padStart(2,'0')}`;
+const MN=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+function ensureYear(y){const e=D.years[y]=D.years[y]||{};for(const k of ['sal','ot','teller','int','fee'])if(!Array.isArray(e[k]))e[k]=Array(12).fill(null);e.b=e.b||{};e.leave=e.leave||{};e.note=e.note||'';e.adv=e.adv||'';return e}
+
+/* ---------- salary engine ---------- */
+let ST=null;
+function tot(o){o.total=o.sal+o.ot+o.bonus+o.int+o.daily+o.cj+o.leave+o.js+o.lz+o.gift+o.teller;o.cash=o.total-o.gift;o.net=o.cash-o.fee-o.tax;return o}
+function act(y){const d=D.years[y];if(!d)return null;const b=d.b||{},g=k=>+b[k]||0;
+ return tot({y,sal:sum(d.sal),n:cnt(d.sal),ot:sum(d.ot),bonus:g('kh')+g('jy')+g('jy2')+g('ts'),int:sum(d.int),daily:g('daily'),cj:g('cj'),leave:+(d.leave&&d.leave.bonus)||0,js:g('js'),lz:g('lz'),gift:g('gift'),teller:sum(d.teller),fee:sum(d.fee),tax:g('tax'),jul:+(d.sal||[])[6]||0})}
+function stats(){if(ST)return ST;const ys=Object.keys(D.years).map(Number).filter(y=>y<CY).sort((a,b)=>a-b).map(act).filter(o=>o&&o.n===12).slice(-3);
+ const av=f=>ys.length?ys.reduce((s,o)=>s+f(o),0)/ys.length:0;
+ ST={from:ys.map(o=>o.y),otR:av(o=>o.sal?o.ot/o.sal:0),mulAuto:av(o=>o.jul?o.bonus/o.jul:0),int:av(o=>o.int),daily:av(o=>o.daily),cj:av(o=>o.cj),leave:av(o=>o.leave),js:av(o=>o.js),lz:av(o=>o.lz),gift:av(o=>o.gift),teller:av(o=>o.teller),fee:av(o=>o.fee),taxR:av(o=>o.cash?o.tax/o.cash:0)};
+ ST.mul=num(D.cfg.bonusMul)??ST.mulAuto;return ST}
+function rateAt(y,m){const t=I(y,m);const rs=D.rates.slice().sort((a,b)=>PI(a.d)-PI(b.d));let c=rs[0];for(const r of rs)if(PI(r.d)<=t)c=r;if(!c)return[0,0,0,0];
+ const f=y>CY?(1+(+D.cfg.rateG||0)/100)**(y-CY):1;return c.r.map(v=>+v*f)}
+const amt=(p,r)=>Math.round(Math.min(p,200)*r[0]+Math.max(0,Math.min(p,600)-200)*r[1]+Math.max(0,Math.min(p,1200)-600)*r[2]+Math.max(0,p-1200)*r[3]);
+function gradeAt(y,m){const t=I(y,m);const es=D.grades.map(e=>({...e,i:PI(e.d)})).filter(e=>e.i<=t&&PTS[+e.g]).sort((a,b)=>a.i-b.i);const e=es[es.length-1];if(!e)return null;
+ let s=+e.s||1;const g=+e.g;if(D.cfg.autoStep)for(let yy=P(e.d).y;yy<=y;yy++){const si=I(yy,9);if(si>e.i&&si<=t)s++}
+ return{g,s:Math.min(s,PTS[g].length)}}
+function projSal(y,m){const gs=gradeAt(y,m);return gs?amt(PTS[gs.g][gs.s-1],rateAt(y,m)):0}
+function salAt(y,m){const v=D.years[y]&&D.years[y].sal?num(D.years[y].sal[m-1]):null;return v??projSal(y,m)}
+const PC={};
+function proj(y){if(PC[y])return PC[y];const s=stats();const sal=[];for(let m=1;m<=12;m++)sal.push(salAt(y,m));const S=sum(sal);
+ const o=tot({y,proj:true,sal:S,n:12,ot:s.otR*S,bonus:s.mul*sal[6],int:s.int,daily:s.daily,cj:s.cj,leave:s.leave,js:s.js,lz:s.lz,gift:s.gift,teller:s.teller,fee:s.fee,tax:0,jul:sal[6]});
+ o.tax=s.taxR*o.cash;o.net=o.cash-o.fee-o.tax;return PC[y]=o}
+function best(y){const a=act(y);return a&&y<CY&&a.n===12?a:proj(y)}
+const R=()=>P(D.cfg.retire);
+const age=(y,m)=>{const b=P(D.cfg.birth);return y-b.y-(m<b.m?1:0)};
+const svc=(y,m)=>{const h=P(D.cfg.hire);return Math.max(0,I(y,m)-I(h.y,h.m))};
+const ys=mo=>`${Math.floor(mo/12)}年${mo%12}月`;
+
+/* ---------- retirement engine ---------- */
+function pension(ry,rm){const p=D.plan,mon=svc(ry,rm),yrs=Math.floor(mon/12),rem=mon%12,eff=yrs+(rem===0?0:rem<6?.5:1);
+ const base=Math.min(45,Math.min(eff,15)*2+Math.max(eff-15,0));const fs=num(p.finalSal)??salAt(ry,rm);
+ const ot=num(p.ot)??Math.round(stats().otR*fs),la=num(p.leaveAnnual)??fs,avg=fs+ot*3/6+la/12,labor=avg*base;
+ const gbm=num(p.gbMonths)??Math.min(36,+(mon/12*1.2).toFixed(2)),gb=(+p.baoPay||0)*gbm,mutual=+p.mutual||0;
+ return{mon,eff,base,fs,ot,la,avg,labor,gbm,gb,mutual,total:labor+gb+mutual}}
+const toTW=(v,cur,fx)=>cur==='USD'?v*fx:v;
+const snaps=()=>D.assets.snaps.map((s,i)=>({...s,i})).sort((a,b)=>PI(a.d)-PI(b.d));
+function snapTot(s,cats){let t=0;const by={};for(const a of D.assets.accounts){const tw=toTW(+(s.v||{})[a.id]||0,a.cur,+s.fx||0);by[a.cat]=(by[a.cat]||0)+tw;if(!cats||cats.includes(a.cat))t+=tw}return{t,by}}
+function sim(end){const p=D.plan,ss=snaps(),last=ss[ss.length-1];let A=last?snapTot(last,p.cats).t:0;const A0=A,t0=last?PI(last.d):I(CY,CM);
+ const rm=(1+(+p.ret||0)/100)**(1/12)-1,fx=last?+last.fx||31:31,dcaM=D.dca.reduce((s,x)=>s+toTW(+x.amt||0,x.cur,fx),0);
+ const rows=[],nc={};let cy=0,hit=A>=p.target?fromI(t0):null;
+ for(let t=t0+1;t<=end;t++){const {y,m}=fromI(t);if(nc[y]==null)nc[y]=best(y).net;
+  const c=p.mode==='dca'?dcaM*(1+(+p.dcaG||0)/100)**Math.max(0,y-CY):nc[y]/12*(+p.saveRate||0)/100;
+  A=A*(1+rm)+c;cy+=c;if(!hit&&A>=p.target)hit={y,m};
+  if(m===12||t===end){rows.push({y,m,A,c:cy,net:nc[y]});cy=0}}
+ return{A0,t0,rows,A,hit,dcaM,fx}}
+function lastTo(A,ry,rm){const p=D.plan,r=(1+(+p.ret||0)/100)**(1/12)-1;let B=A,t=I(ry,rm);for(let k=0;k<12*60;k++){const sp=(+p.spend||0)*(1+(+p.infl||0)/100)**Math.floor(k/12);B=B*(1+r)-sp;if(B<=0)return age(...Object.values(fromI(t+k)))}return null}
+
+/* ---------- charts ---------- */
+const svgNS=v=>{const e=10**Math.floor(Math.log10(v||1));for(const k of [1,2,2.5,5,10])if(k*e*4>=v)return k*e;return 10*e};
+function axisY(W,H,L,T,B,max,lab){const st=svgNS(max),top=st*4;let s='';for(let i=0;i<=4;i++){const y=T+(H-T-B)*(1-i/4);s+=`<line x1="${L}" x2="${W-8}" y1="${y}" y2="${y}" stroke="var(--ln)"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--mu)">${lab(st*i)}</text>`}return{s,top}}
+function salChart(svg){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const yrs=ovYears();const data=yrs.map(y=>({y,o:y>CY?proj(y):(act(y)||proj(y)),pj:y>CY}));
+ const max=Math.max(1,...data.map(d=>d.o.total));const L=W<520?40:56,T=14,B=26;const ax=axisY(W,H,L,T,B,max,v=>Math.round(v/1e4)+(W<520?'':'萬'));
+ const bw=(W-L-8)/data.length,sc=v=>(H-T-B)*v/ax.top;let s=ax.s,pts=[];
+ data.forEach((d,i)=>{const x=L+i*bw+bw*.15,w=bw*.7,h=sc(d.o.total),y=H-B-h;
+  s+=d.pj?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--bl2)" stroke="var(--bl)" stroke-dasharray="3 2" rx="2"/>`:`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--bl)" rx="2"><title>${d.y}年 年薪 ${f0(d.o.total)}</title></rect>`;
+  pts.push([x+w/2,H-B-sc(d.o.net)]);
+  const step=Math.ceil(data.length/(W/44));if(i%step===0)s+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="${d.y===CY?'var(--ac)':'var(--mu)'}">${d.y}</text>`});
+ s+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--ac)" stroke-width="2"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--ac)"/>`).join('');
+ svg.innerHTML=s}
+function assetChart(svg){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const p=D.plan,r=R(),S=sim(I(r.y,r.m)),ss=snaps();
+ const hist=ss.map(s=>[PI(s.d),snapTot(s,p.cats).t]),fut=[[S.t0,S.A0],...S.rows.map(o=>[I(o.y,o.m),o.A])];
+ const all=[...hist,...fut];if(all.length<2){svg.innerHTML=`<text x="20" y="40" fill="var(--mu)">先到「資產追蹤」記錄一期資產</text>`;return}
+ const x0=Math.min(...all.map(a=>a[0])),x1=Math.max(...all.map(a=>a[0])),max=Math.max(+p.target||0,...all.map(a=>a[1]))*1.05;
+ const L=W<520?40:60,T=14,B=26;const ax=axisY(W,H,L,T,B,max,v=>v>=1e8?(v/1e8)+'億':Math.round(v/1e4)+(W<520?'':'萬'));
+ const X=i=>L+(W-L-12)*(i-x0)/Math.max(1,x1-x0),Y=v=>H-B-(H-T-B)*v/ax.top;let s=ax.s;
+ for(let y=fromI(x0).y;y<=fromI(x1).y;y++){const step=W<520?5:2;if(y%step)continue;const xi=X(I(y,1));if(xi<L)continue;s+=`<text x="${xi}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--mu)">${y}</text>`}
+ const ty=Y(+p.target||0);s+=`<line x1="${L}" x2="${W-12}" y1="${ty}" y2="${ty}" stroke="var(--ac)" stroke-dasharray="6 4"/><text x="${W-14}" y="${ty-6}" text-anchor="end" font-size="12" fill="var(--ac)">目標 ${wan(+p.target)}</text>`;
+ s+=`<polyline points="${fut.map(a=>X(a[0])+','+Y(a[1])).join(' ')}" fill="none" stroke="var(--bl)" stroke-width="2.5" stroke-dasharray="5 3"/>`;
+ s+=`<polyline points="${hist.map(a=>X(a[0])+','+Y(a[1])).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`+hist.map(a=>`<circle cx="${X(a[0])}" cy="${Y(a[1])}" r="3" fill="var(--ink)"/>`).join('');
+ const e=fut[fut.length-1];s+=`<circle cx="${X(e[0])}" cy="${Y(e[1])}" r="5" fill="var(--ac)"/>`;
+ if(S.hit){const hx=X(I(S.hit.y,S.hit.m));s+=`<line x1="${hx}" x2="${hx}" y1="${T}" y2="${H-B}" stroke="var(--ac)" stroke-width="1"/>`}
+ svg.innerHTML=s}
+const CH={sal:salChart,asset:assetChart};
+const ro=new ResizeObserver(es=>{for(const e of es){const f=CH[e.target.dataset.c];if(f)f(e.target.querySelector('svg'))}});
+
+/* ---------- views ---------- */
+const SUBS={sal:[['ov','總覽'],['rec','＋記錄本月'],['yr','月薪／獎金'],'|',['lv','不休假'],['fee','每月雜費'],['tb','薪資表'],['pr','升等'],['ot','加班費'],['teller','出納津貼'],['int','行存息']],
+ ret:[['pl','退休推導'],['pn','退休金試算'],['as','資產追蹤'],['dc','定期定額']]};
+const inp=(p,v,cls='',type='number')=>`<input ${type==='number'?'type="number" inputmode="decimal" step="any"':'type="text"'} class="${cls}" data-p="${p}" value="${esc(v??'')}">`;
+const fld=(lab,p,v,hint='',ph='')=>`<label class="fld"><span>${lab}</span><input type="number" inputmode="decimal" step="any" data-p="${p}" value="${esc(v??'')}" placeholder="${esc(ph)}">${hint?`<small>${hint}</small>`:''}</label>`;
+const yearOpts=(sel,from,to)=>{let s='';for(let y=to;y>=from;y--)s+=`<option value="${y}" ${y===+sel?'selected':''}>${y} 年</option>`;return s};
+function dataYears(){const k=Object.keys(D.years).map(Number);return k.length?k:[CY]}
+function ovYears(){const k0=dataYears().filter(y=>cnt((D.years[y]||{}).sal)),k=k0.length?k0:[CY],a=Math.min(...k),b=ui.showProj?Math.max(R().y,CY):Math.max(CY,...k.filter(y=>y<=CY));const o=[];for(let y=a;y<=b;y++)o.push(y);return o}
+
+function vOverview(){const yrs=ovYears(),s=stats();
+ const RW=[['月薪 SUM','sal'],['加班費','ot'],['超額獎金（考核＋績效＋績優＋特殊）','bonus'],['行儲息','int'],['日常補助款','daily'],['春節慰問金','cj'],['休假獎金','leave'],['晉升補發','js'],['理專獎金','lz'],['禮券','gift'],['出納津貼','teller'],['年薪','total','em'],['每月雜費（扣）','fee','neg'],['預扣稅＋補充保費','tax','neg'],['年薪（cash）','cash','em'],['net 年薪（cash）','net','net']];
+ const cols=yrs.map(y=>{const pj=y>CY;return{y,pj,o:pj?proj(y):(act(y)||{})}});
+ let h=`<div class="scroll"><table><thead><tr><th>項目</th>${cols.map(c=>`<th class="${c.pj?'pj':''}">${c.y}${c.y===CY?' 進行中':c.pj?' 預估':''}</th>`).join('')}</tr></thead><tbody>`;
+ for(const [l,k,cl] of RW)h+=`<tr class="${cl||''}"><td>${l}</td>${cols.map(c=>`<td class="${c.pj?'pj':''}">${c.o[k]?f0(c.o[k]):'–'}</td>`).join('')}</tr>`;
+ h+=`<tr><td>net 年增率</td>${cols.map((c,i)=>{const p=i&&cols[i-1].o.net;return`<td class="${c.pj?'pj':''}">${p&&c.o.net&&c.y!==CY?((c.o.net/p-1)*100).toFixed(1)+'%':'–'}</td>`}).join('')}</tr></tbody></table></div>`;
+ const A=dataYears().filter(y=>y<=CY).map(act).filter(Boolean);const pjN=cols.filter(c=>c.pj).reduce((t,c)=>t+c.o.net,0);
+ return`<section class="pn"><h2>歷年薪資結構</h2><p class="hint">實心長條＝實際年薪；虛框＝依升等與薪點推估；橘色線＝net 年薪（cash）</p>
+ <div class="legend"><span><i style="background:var(--bl)"></i>年薪（實際）</span><span><i style="background:var(--bl2);border:1px dashed var(--bl)"></i>年薪（預估）</span><span><i style="background:var(--ac);height:3px"></i>net 年薪</span></div>
+ <div class="fig" data-c="sal"><svg></svg></div>
+ <div class="res"><div><div class="k">累計年薪（已記錄）</div><div class="v">${wan(sum(A.map(o=>o.total)))}</div></div><div><div class="k">累計年薪 cash</div><div class="v">${wan(sum(A.map(o=>o.cash)))}</div></div><div class="hot"><div class="k">累計 net 年薪 cash</div><div class="v">${wan(sum(A.map(o=>o.net)))}</div></div><div><div class="k">預估 ${CY+1}–${R().y} net 合計</div><div class="v">${wan(pjN)}</div></div></div>
+ <label class="ck"><input type="checkbox" data-u="showProj" ${ui.showProj?'checked':''}>表格與圖表顯示預估到退休年（${R().y} 年）</label></section>
+ <section class="pn"><h2>年度明細</h2><p class="hint">點「月薪／獎金」或各子頁籤修改數字，這裡自動彙整。</p>${h}</section>
+ <section class="pn"><h2>預估假設</h2><p class="hint">取 ${s.from.length?s.from.join('、'):'（尚無完整年度）'} 年平均。這些假設同時影響「退休規劃」。</p><div class="grid2">
+ ${fld('超額獎金倍數（× 7月月薪）','cfg.bonusMul',D.cfg.bonusMul,`自動：${s.mulAuto.toFixed(2)} 個月`,s.mulAuto.toFixed(2))}
+ ${fld('薪點每年調幅 %','cfg.rateG',D.cfg.rateG,`${CY+1} 年起逐年套用`)}
+ <div class="fld"><span>加班費／月薪比</span><b>${(s.otR*100).toFixed(1)}%</b><small>預扣稅率約 ${(s.taxR*100).toFixed(2)}%</small></div>
+ <label class="ck"><input type="checkbox" data-p="cfg.autoStep" ${D.cfg.autoStep?'checked':''}>每年 9 月自動右加一級</label></div></section>`}
+
+const REC=[['sal','月薪'],['ot','加班費'],['teller','出納津貼'],['int','行存息'],['fee','每月雜費（扣）']];
+function vRecord(){const y=+ui.ry,m=+ui.rm,d=D.years[y]||{},pv=m>1?(D.years[y]||{}):(D.years[y-1]||{}),pm=m>1?m-2:11;
+ let h=`<section class="pn"><h2>記錄 ${y} 年 ${m} 月</h2><p class="hint">發薪後打開這頁填一次就好。空白欄會以灰字顯示上個月的數字，按「沿用上月」即可帶入。</p>
+ <div class="grid2"><label class="fld"><span>年度</span><select data-u="ry">${yearOpts(y,Math.min(...dataYears(),CY)-1,CY+1)}</select></label><label class="fld"><span>月份</span><select data-u="rm">${MN.map((n,i)=>`<option value="${i+1}" ${i+1===m?'selected':''}>${n}</option>`).join('')}</select></label></div>
+ <div class="grid2" style="margin-top:12px">${REC.map(([k,l])=>{const v=num((d[k]||[])[m-1]),p=num((pv[k]||[])[pm]);return`<label class="fld"><span>${l}</span><input type="number" inputmode="decimal" id="r_${k}" value="${v??''}" placeholder="${p??''}" data-prev="${p??''}"></label>`}).join('')}</div>
+ <div class="btns"><button class="b" data-a="rec-prev">沿用上月</button><button class="b p" data-a="rec-save">儲存這個月</button></div></section>`;
+ const e=D.years[y];h+=`<section class="pn"><h2>${y} 年記錄進度</h2><div class="dots" style="margin-top:8px"><span></span>${MN.map((_,i)=>`<span style="text-align:center;color:var(--mu)">${i+1}</span>`).join('')}
+ ${REC.map(([k,l])=>`<span>${l.replace('（扣）','')}</span>${MN.map((_,i)=>`<i class="${e&&num((e[k]||[])[i])!=null?'on':''}"></i>`).join('')}`).join('')}</div>
+ <p class="note">年度獎金（考核、績效、績優、禮券…）在「月薪／獎金」頁；休假獎金在「不休假」頁。</p></section>`;return h}
+
+const BF=[['kh','考核獎金','7月發，考甲1個月／考乙0.5個月'],['jy','基本經營績效獎金','8月初，全行一致'],['jyM','經營績效月數','只記錄，例 2.44'],['jy2','各單位績優獎金','8月中（大秘）'],['ts','特殊績效獎金','8月底（小秘）'],['cj','春節慰問金',''],['js','晉級／晉升差額補發',''],['lz','理專累積業績獎金',''],['gift','端午中秋禮券','計入年薪，不計 cash'],['daily','日常補助款',''],['tax','預扣所得稅＋補充保費','扣除項']];
+function vYear(){const y=+ui.ey,e=D.years[y]||{},b=e.b||{},a=act(y)||{};
+ return`<section class="pn"><h2>${y} 年 月薪與獎金</h2><div class="grid2"><label class="fld"><span>年度</span><select data-u="ey">${yearOpts(y,Math.min(...dataYears())-1,CY+1)}</select></label></div>
+ <h3>每月月薪（本俸＋專業加給）</h3><div class="grid2">${MN.map((n,i)=>fld(n,`years.${y}.sal.${i}`,(e.sal||[])[i],'',f0(projSal(y,i+1)))).join('')}</div>
+ <div class="btns"><button class="b" data-a="fill" data-k="sal">空白月份沿用前一個月</button></div>
+ <h3>年度獎金</h3><div class="grid2">${BF.map(([k,l,hn])=>fld(l,`years.${y}.b.${k}`,b[k],hn)).join('')}</div>
+ <h3>備註</h3><div class="grid2" style="grid-template-columns:1fr"><label class="fld"><span>春節借支／預支（金額與日期）</span><input type="text" data-p="years.${y}.adv" value="${esc(e.adv)}"></label><label class="fld"><span>嘉獎、考績等備註</span><input type="text" data-p="years.${y}.note" value="${esc(e.note)}"></label></div>
+ <div class="res" style="margin-top:16px"><div><div class="k">年薪</div><div class="v">${f0(a.total)}</div></div><div><div class="k">年薪 cash</div><div class="v">${f0(a.cash)}</div></div><div class="hot"><div class="k">net 年薪 cash</div><div class="v">${f0(a.net)}</div></div></div>
+ <p class="note">空白月薪的灰字是依「升等」與「薪資表」推估的金額。</p></section>`}
+
+function vGrid(k,title,hint,from){const ks=dataYears().filter(y=>D.years[y]&&cnt(D.years[y][k])),a=Math.min(from||99999,...(ks.length?ks:[CY])),yrs=[];for(let y=a;y<=CY;y++)yrs.push(y);
+ let h=`<div class="scroll" id="gscroll"><table><thead><tr><th>月份</th>${yrs.map(y=>`<th>${y}</th>`).join('')}</tr></thead><tbody>`;
+ MN.forEach((n,i)=>{h+=`<tr><td>${n}</td>${yrs.map(y=>`<td>${inp(`years.${y}.${k}.${i}`,num(((D.years[y]||{})[k]||[])[i]))}</td>`).join('')}</tr>`});
+ h+=`<tr class="em"><td>合計</td>${yrs.map(y=>`<td>${f0(sum((D.years[y]||{})[k]))}</td>`).join('')}</tr><tr><td>月平均</td>${yrs.map(y=>{const c=cnt((D.years[y]||{})[k]);return`<td>${c?f0(sum(D.years[y][k])/c):'–'}</td>`}).join('')}</tr></tbody></table></div>`;
+ return`<section class="pn"><h2>${title}</h2><p class="hint">${hint}　合計自動匯入「薪資結構」。</p>${h}</section>`}
+
+function vLeave(){const r=R(),rows=[];for(let y=107;y<=Math.max(r.y,CY);y++){const e=D.years[y]||{},l=e.leave||{},E=+l.ent||0,T=num(l.taken),sal=salAt(y,12);
+ const est=T==null?null:Math.min(T,14)*1200+Math.max(0,Math.min(T,E)-14)*600+Math.max(0,E-T)*sal/30;
+ rows.push(`<tr><td>${y}</td><td>${ys(svc(y,11))}</td><td>${inp(`years.${y}.leave.ent`,l.ent,'s')}</td><td>${inp(`years.${y}.leave.taken`,l.taken,'s')}</td><td>${f0(Math.round(sal/30))}</td><td>${est==null?'–':f0(est)}</td><td>${inp(`years.${y}.leave.bonus`,l.bonus)}</td></tr>`)}
+ const tt=sum(Object.values(D.years).map(e=>e.leave&&e.leave.bonus));
+ return`<section class="pn"><h2>不休假與休假獎金</h2><p class="hint">填「已休天數」會估算當年可領金額；12 月底入帳後把實領金額填進最後一欄，就會匯入薪資結構的「休假獎金」。</p>
+ <div class="scroll"><table><thead><tr><th>年度</th><th>年資（11月）</th><th>核給天數</th><th>已休天數</th><th>日薪（月薪÷30）</th><th>預估獎金</th><th>實領休假獎金</th></tr></thead><tbody>${rows.join('')}</tbody>
+ <tfoot><tr class="em"><td>合計</td><td></td><td></td><td></td><td></td><td></td><td>${f0(tt)}</td></tr></tfoot></table></div>
+ <div class="note"><b>規則</b>　14 天內有休，一天補助 $1,200（14 天共 $16,800）；超過 14 天的部分有休一天 $600；沒休的天數一天給月薪 ÷ 30，約 12 月底入帳。<br><b>策略</b>　14 天外的假，休一天只拿 $600，不休可拿日薪（例：8-1 一天 $1,875），每休一天少約 $1,275。隔年若會升等，可把假留到隔年再換錢；但遞延的假若被要求先休完，只剩 $600。</div></section>`}
+
+function vTable(){const rs=D.rates.map((r,i)=>({...r,i})).sort((a,b)=>PI(a.d)-PI(b.d));const sel=rs.find(r=>r.i===ui.rs)||rs[rs.length-1];const g=gradeAt(CY,CM);
+ let t=`<div class="scroll"><table><thead><tr><th>生效</th><th>200點以下</th><th>201–600</th><th>601–1200</th><th>1201以上</th><th>備註</th><th></th></tr></thead><tbody>`;
+ for(const r of rs)t+=`<tr><td>${inp(`rates.${r.i}.d`,r.d,'d','text')}</td>${[0,1,2,3].map(j=>`<td>${inp(`rates.${r.i}.r.${j}`,r.r[j])}</td>`).join('')}<td>${inp(`rates.${r.i}.note`,r.note,'w','text')}</td><td><button class="b x" data-a="del-rate" data-i="${r.i}">刪除</button></td></tr>`;
+ t+=`</tbody></table></div><div class="btns"><button class="b" data-a="add-rate">新增一組薪點折合率</button></div>`;
+ const r=sel?sel.r.map(Number):[0,0,0,0];let m=`<div class="scroll"><table><thead><tr><th>職等</th>${rng(1,1,15).map(i=>`<th>${i}級</th>`).join('')}</tr></thead><tbody>`;
+ for(let k=15;k>=5;k--)m+=`<tr><td>${k} ${TT[k]}</td>${rng(0,1,15).map(i=>{const p=PTS[k][i];if(p==null)return'<td></td>';const c=g&&g.g===k&&g.s===i+1;return`<td class="${c?'cur':''}" title="${p}點">${f0(amt(p,r))}<br><small style="color:var(--mu)">${p}點</small></td>`}).join('')}</tr>`;
+ m+='</tbody></table></div>';
+ return`<section class="pn"><h2>薪點折合率</h2><p class="hint">薪點分段計算。調薪時新增一列（例如 116/01），推估就會自動改用。</p>${t}</section>
+ <section class="pn"><h2>職員薪給表</h2><p class="hint">外框＝目前職等級${g?`（${g.g}-${g.s}）`:''}。8 職等每年右加 25 點、9 職等 30 點、10 職等 35 點。</p>
+ <div class="grid2"><label class="fld"><span>套用折合率</span><select data-u="rs">${rs.map(x=>`<option value="${x.i}" ${x===sel?'selected':''}>${esc(x.d)} 起</option>`).join('')}</select></label></div>${m}</section>`}
+
+function vPromo(){const es=D.grades.map((e,i)=>({...e,i})).sort((a,b)=>PI(a.d)-PI(b.d)),r=R();
+ let h=`<div class="scroll"><table><thead><tr><th>年月</th><th>職等</th><th>級</th><th>備註</th><th>當時月薪</th><th></th></tr></thead><tbody>`;
+ for(const e of es){const q=P(e.d);h+=`<tr><td>${inp(`grades.${e.i}.d`,e.d,'d','text')}</td><td>${inp(`grades.${e.i}.g`,e.g,'s')}</td><td>${inp(`grades.${e.i}.s`,e.s,'s')}</td><td>${inp(`grades.${e.i}.note`,e.note,'w','text')}</td><td>${f0(salAt(q.y,q.m))}</td><td><button class="b x" data-a="del-grade" data-i="${e.i}">刪除</button></td></tr>`}
+ h+=`</tbody></table></div><div class="btns"><button class="b" data-a="add-grade">新增升等／晉級</button></div>`;
+ let p=`<div class="scroll"><table><thead><tr><th>年度</th><th>年齡</th><th>年資</th><th>12月職等級</th><th>12月月薪</th><th>預估年薪</th><th>預估 net</th></tr></thead><tbody>`;
+ for(let y=CY;y<=r.y;y++){const g=gradeAt(y,12),o=best(y);p+=`<tr><td>${y}</td><td>${age(y,12)}</td><td>${ys(svc(y,12))}</td><td>${g?g.g+'-'+g.s:'–'}</td><td>${f0(salAt(y,12))}</td><td>${f0(o.total)}</td><td>${f0(o.net)}</td></tr>`}
+ p+='</tbody></table></div>';
+ return`<section class="pn"><h2>升等與晉級紀錄</h2><p class="hint">記下每次職等或級數變動的年月。也可以先填未來計畫（例如 118/11 升 9 職等 1 級），退休推估會照著走。</p>${h}
+ <label class="ck"><input type="checkbox" data-p="cfg.autoStep" ${D.cfg.autoStep?'checked':''}>最後一筆之後，每年 9 月自動右加一級（到該職等最高級為止）</label>
+ <p class="note">升等年的隔年不右加、獎勵右加後隔年不右加等例外，請直接新增一筆把級數改回來。</p></section>
+ <section class="pn"><h2>職涯推估到退休（${r.y}/${r.m}）</h2>${p}</section>`}
+
+function vPlan(){const p=D.plan,r=R(),S=sim(I(r.y,r.m)),pn=pension(r.y,r.m),A=S.A,pct=Math.min(100,A/(+p.target||1)*100);
+ const pool=A+(p.pensionIn?pn.total:0),mon=pool*(+p.wd||0)/100/12,la=lastTo(A+pn.total,r.y,r.m);
+ let t=`<div class="scroll"><table><thead><tr><th>年度</th><th>年齡</th><th>年資</th><th>12月月薪</th><th>net 年薪</th><th>當年投入</th><th>年末資產</th></tr></thead><tbody>`;
+ for(const o of S.rows)t+=`<tr${S.hit&&S.hit.y===o.y?' class="net"':''}><td>${o.y}${o.m!==12?'/'+o.m:''}</td><td>${age(o.y,o.m)}</td><td>${ys(svc(o.y,o.m))}</td><td>${f0(salAt(o.y,o.m))}</td><td>${f0(o.net)}</td><td>${f0(o.c)}</td><td>${f0(o.A)}</td></tr>`;
+ t+='</tbody></table></div>';
+ const b=P(D.cfg.birth);let op=`<div class="scroll"><table><thead><tr><th>退休年月</th><th>年齡</th><th>年資</th><th>勞基法基數</th><th>退休金（一次）</th><th>屆時金融資產</th><th>合計</th></tr></thead><tbody>`;
+ for(let ag=55;ag<=65;ag++){const y=b.y+ag,m=r.m;if(I(y,m)<=I(CY,CM))continue;const q=pension(y,m),a=sim(I(y,m)).A;op+=`<tr${y===r.y?' class="net"':''}><td>${ymS(y,m)}</td><td>${age(y,m)}</td><td>${ys(q.mon)}</td><td>${q.base}</td><td>${wan(q.total)}</td><td>${wan(a)}</td><td>${wan(q.total+a)}</td></tr>`}
+ op+='</tbody></table></div>';
+ return`<section class="pn"><h2>${r.y}/${r.m} 退休時（${age(r.y,r.m)} 歲）預估金融資產 ${wan(A)}</h2>
+ <p class="hint">${S.hit?`預估 <b style="color:var(--ac)">${S.hit.y} 年 ${S.hit.m} 月（${age(S.hit.y,S.hit.m)} 歲）</b>達到目標 ${wan(+p.target)}。`:`退休時距離目標 ${wan(+p.target)} 還差 ${wan(p.target-A)}。`}起點是最新一期資產 ${wan(S.A0)}。</p>
+ <div class="bar"><i style="width:${pct}%"></i></div>
+ <div class="legend" style="margin-top:10px"><span><i style="background:var(--ink)"></i>實際資產</span><span><i style="background:var(--bl)"></i>推估</span><span><i style="background:var(--ac)"></i>目標</span></div>
+ <div class="fig" data-c="asset"><svg></svg></div>
+ <div class="res"><div class="hot"><div class="k">退休時金融資產</div><div class="v">${wan(A)}</div></div><div><div class="k">退休金一次領（另計）</div><div class="v">${wan(pn.total)}</div></div><div><div class="k">每月可提領（${p.wd}%${p.pensionIn?'，含退休金':''}）</div><div class="v">${f0(mon)}</div></div><div><div class="k">月支出 ${f0(+p.spend)} 可撐到</div><div class="v">${la?la+' 歲':'100 歲以上'}</div></div></div></section>
+ <section class="pn"><h2>推導假設</h2><p class="hint">「net 年薪 × 儲蓄率」模式直接連動薪資結構的預估；「定期定額」模式用定期定額頁的月投入。</p><div class="grid2">
+ <label class="fld"><span>預計退休年月（民國）</span><input type="text" data-p="cfg.retire" value="${esc(D.cfg.retire)}"></label>
+ ${fld('年化報酬率 %','plan.ret',p.ret)}
+ <label class="fld"><span>每年投入方式</span><select data-p="plan.mode" data-s="1"><option value="rate" ${p.mode==='rate'?'selected':''}>net 年薪 × 儲蓄率</option><option value="dca" ${p.mode==='dca'?'selected':''}>定期定額月投入</option></select></label>
+ ${p.mode==='rate'?fld('儲蓄率 %','plan.saveRate',p.saveRate,`今年約每月 ${f0(best(CY).net/12*p.saveRate/100)}`):fld('定期定額每年增加 %','plan.dcaG',p.dcaG,`目前每月 ${f0(S.dcaM)}`)}
+ ${fld('目標金融資產','plan.target',p.target,wan(+p.target))}
+ ${fld('退休後提領率 %','plan.wd',p.wd)}
+ ${fld('退休後月支出','plan.spend',p.spend)}${fld('通膨 %','plan.infl',p.infl)}</div>
+ <div class="ck" style="flex-wrap:wrap">計入資產：${CATS.map(c=>`<label class="ck"><input type="checkbox" data-a="cat" data-v="${c}" ${p.cats.includes(c)?'checked':''}>${c}</label>`).join('')}</div>
+ <label class="ck"><input type="checkbox" data-p="plan.pensionIn" ${p.pensionIn?'checked':''}>退休金一次領併入可提領資產</label></section>
+ <section class="pn"><h2>逐年推導</h2><p class="hint">標色列＝達標年度。</p>${t}</section>
+ <section class="pn"><h2>不同退休年齡比較</h2><p class="hint">同樣假設下，提早或延後退休的退休金與資產。</p>${op}</section>`}
+
+function vPension(){const p=D.plan,c=D.cfg,r=R(),q=pension(r.y,r.m),s=stats();
+ return`<section class="pn"><h2>臺銀退休金試算：${wan(q.total)}</h2><p class="hint">${r.y}/${r.m} 退休，年資 ${ys(q.mon)}。灰字是自動值，填數字即可覆蓋；清空則回到自動。</p>
+ <div class="grid2"><label class="fld"><span>出生年月（民國）</span><input type="text" data-p="cfg.birth" value="${esc(c.birth)}"></label><label class="fld"><span>到職年月</span><input type="text" data-p="cfg.hire" value="${esc(c.hire)}"></label><label class="fld"><span>退休年月</span><input type="text" data-p="cfg.retire" value="${esc(c.retire)}"></label></div>
+ <h3>第一筆：勞基法退休金（舊制）</h3><div class="grid2">
+ ${fld('退休時每月工資','plan.finalSal',p.finalSal,'連動升等＋薪資表',f0(salAt(r.y,r.m)))}
+ ${fld('月平均加班費','plan.ot',p.ot,`自動＝月薪 × ${(s.otR*100).toFixed(1)}%`,f0(Math.round(s.otR*q.fs)))}
+ ${fld('全年不休假加班費','plan.leaveAnnual',p.leaveAnnual,'自動＝1 個月月薪',f0(q.fs))}</div>
+ <div class="res"><div><div class="k">平均工資</div><div class="v">${f0(q.avg)}</div></div><div><div class="k">基數（上限 45）</div><div class="v">${q.base}</div></div><div class="hot"><div class="k">勞基法退休金</div><div class="v">${f0(q.labor)}</div></div></div>
+ <p class="note">平均工資＝每月工資＋月加班費 × 3 ÷ 6＋全年不休假加班費 ÷ 12。基數：前 15 年每年 2 個、之後每年 1 個，最高 45；未滿半年以半年計，滿半年以一年計。</p>
+ <h3>第二筆：公保養老給付＋退休互助</h3><div class="grid2">
+ ${fld('保俸','plan.baoPay',p.baoPay,'查保險俸額標準表（金融保險事業）')}
+ ${fld('公保給付月數','plan.gbMonths',p.gbMonths,'自動＝每年 1.2 個月，最高 36',String(Math.min(36,+(q.mon/12*1.2).toFixed(2))))}
+ ${fld('退休互助慰問金','plan.mutual',p.mutual)}</div>
+ <div class="res"><div><div class="k">公保養老給付</div><div class="v">${f0(q.gb)}</div></div><div><div class="k">互助慰問</div><div class="v">${f0(q.mutual)}</div></div><div class="hot"><div class="k">退休總領</div><div class="v">${f0(q.total)}</div></div></div>
+ <p class="note"><b>比較</b>　臺銀是公保一次＋勞退舊制；民營是勞保年金＋勞退新制（最好情況每月約 $41,500），民營 60 歲退休約要活過 76 歲才領得比我們多，越晚退休越不利。官方試算可用勞動部退休金試算網頁。</p></section>`}
+
+function vAssets(){const ss=snaps(),ac=D.assets.accounts,last=ss[ss.length-1];
+ let h=`<div class="scroll" id="gscroll"><table><thead><tr><th>帳戶</th><th>項目</th><th>類別</th><th>幣別</th>${ss.map(s=>`<th>${inp(`assets.snaps.${s.i}.d`,s.d,'d','text')}</th>`).join('')}<th></th></tr></thead><tbody>`;
+ for(const [i,a] of ac.entries())h+=`<tr><td>${inp(`assets.accounts.${i}.name`,a.name,'w','text')}</td><td>${inp(`assets.accounts.${i}.item`,a.item,'s','text')}</td><td><select data-p="assets.accounts.${i}.cat" data-s="1">${CATS.map(c=>`<option ${c===a.cat?'selected':''}>${c}</option>`).join('')}</select></td><td><select data-p="assets.accounts.${i}.cur" data-s="1">${['TWD','USD'].map(c=>`<option ${c===a.cur?'selected':''}>${c}</option>`).join('')}</select></td>${ss.map(s=>`<td>${inp(`assets.snaps.${s.i}.v.${a.id}`,(s.v||{})[a.id],'m')}</td>`).join('')}<td><button class="b x" data-a="del-acc" data-i="${i}">刪除</button></td></tr>`;
+ h+=`<tr><td>美元匯率</td><td></td><td></td><td></td>${ss.map(s=>`<td>${inp(`assets.snaps.${s.i}.fx`,s.fx)}</td>`).join('')}<td></td></tr>`;
+ for(const c of CATS)h+=`<tr class="neg"><td>${c}（台幣）</td><td></td><td></td><td></td>${ss.map(s=>`<td>${f0(snapTot(s).by[c])}</td>`).join('')}<td></td></tr>`;
+ h+=`<tr class="net"><td>合計（台幣）</td><td></td><td></td><td></td>${ss.map(s=>`<td>${f0(snapTot(s).t)}</td>`).join('')}<td></td></tr>`;
+ h+=`<tr><td>投資占比</td><td></td><td></td><td></td>${ss.map(s=>{const o=snapTot(s);return`<td>${o.t?(((o.by['投資']||0)+(o.by['海外券商']||0))/o.t*100).toFixed(1)+'%':'–'}</td>`}).join('')}<td></td></tr>`;
+ h+=`<tr><td></td><td></td><td></td><td></td>${ss.map(s=>`<td><button class="b x" data-a="del-snap" data-i="${s.i}">刪除期</button></td>`).join('')}<td></td></tr></tbody></table></div>`;
+ const lt=last?snapTot(last):null;
+ return`<section class="pn"><h2>資產追蹤${lt?`：${wan(lt.t)}`:''}</h2><p class="hint">每季記一次（3/6/9/12 月）。「新增一期」會複製上一期的數字，只要改有變動的格子。最新一期是退休推導的起點。</p>
+ ${lt?`<div class="res">${CATS.map(c=>`<div><div class="k">${c}</div><div class="v">${wan(lt.by[c]||0)}</div><div class="k">${lt.t?((lt.by[c]||0)/lt.t*100).toFixed(1):0}%</div></div>`).join('')}</div>`:''}
+ <div class="btns"><button class="b p" data-a="add-snap">新增一期</button><button class="b" data-a="add-acc">新增帳戶</button></div>${h}</section>`}
+
+function vDca(){const ss=snaps(),fx=ss.length?+ss[ss.length-1].fx||31:31,tot=D.dca.reduce((s,x)=>s+toTW(+x.amt||0,x.cur,fx),0),nm=best(CY).net/12;
+ return`<section class="pn"><h2>定期定額：每月 ${f0(tot)}</h2><p class="hint">以最新一期匯率 ${fx} 換算，約占今年 net 月薪 ${nm?(tot/nm*100).toFixed(1):'–'}%。在「退休推導」選擇「定期定額月投入」即以此推估。</p>
+ <div class="scroll"><table><thead><tr><th>標的</th><th>幣別</th><th>每月金額</th><th>台幣</th><th></th></tr></thead><tbody>${D.dca.map((x,i)=>`<tr><td>${inp(`dca.${i}.name`,x.name,'w','text')}</td><td><select data-p="dca.${i}.cur" data-s="1">${['TWD','USD'].map(c=>`<option ${c===x.cur?'selected':''}>${c}</option>`).join('')}</select></td><td>${inp(`dca.${i}.amt`,x.amt)}</td><td>${f0(toTW(+x.amt||0,x.cur,fx))}</td><td><button class="b x" data-a="del-dca" data-i="${i}">刪除</button></td></tr>`).join('')}</tbody></table></div>
+ <div class="btns"><button class="b" data-a="add-dca">新增標的</button></div></section>`}
+
+function kpis(){const g=gradeAt(CY,CM),r=R(),S=sim(I(r.y,r.m)),pn=pension(r.y,r.m),a=act(CY),pj=proj(CY);
+ return[['目前月薪',f0(salAt(CY,CM)),g?`${g.g} 職等 ${g.s} 級`:'先到「升等」記錄'],[`${CY} 年 net 年薪`,wan(pj.net),a?`已記錄 ${a.n} 個月・預估全年`:'預估'],[`${r.y}/${r.m} 退休資產`,wan(S.A),S.hit?`${S.hit.y} 年達標 ${wan(+D.plan.target)}`:`目標 ${wan(+D.plan.target)}`,1],['退休金一次領',wan(pn.total),`年資 ${ys(pn.mon)}・基數 ${pn.base}`]]
+  .map(([l,v,s,h])=>`<div class="kpi${h?' hot':''}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('')}
+
+function applyPal(){const p=ui.pal||'jade';document.documentElement.dataset.pal=p;const e=document.getElementById('pal');if(e)e.value=p}
+function render(){ST=null;applyPal();for(const k in PC)delete PC[k];
+ const foc=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.p:null;
+ const gs=document.getElementById('gscroll'),gx=gs&&render.last===ui.sub?gs.scrollLeft:null;render.last=ui.sub;
+ if(!SUBS[ui.tab].some(s=>s[0]===ui.sub))ui.sub=SUBS[ui.tab][0][0];
+ for(const t of ['sal','ret'])document.getElementById('t-'+t).setAttribute('aria-selected',ui.tab===t);
+ document.getElementById('subnav').innerHTML=SUBS[ui.tab].map(s=>s==='|'?'<span class="sep"></span>':`<button data-a="sub" data-v="${s[0]}" aria-current="${ui.sub===s[0]}">${s[1]}</button>`).join('');
+ document.getElementById('kpis').innerHTML=kpis();
+ const V={ov:vOverview,rec:vRecord,yr:vYear,lv:vLeave,tb:vTable,pr:vPromo,pl:vPlan,pn:vPension,as:vAssets,dc:vDca,
+  fee:()=>vGrid('fee','每月雜費（從薪資扣除）','公會費、福利金、保險等每月薪資單上的扣款。'),ot:()=>vGrid('ot','加班費','加班費＝月薪 ÷ 240 × 4/3 × 時數。'),teller:()=>vGrid('teller','出納津貼','擔任出納期間的每月津貼。'),int:()=>vGrid('int','行存息','行員儲蓄存款利息，每月入帳。')};
+ const v=document.getElementById('view');ro.disconnect();v.innerHTML=V[ui.sub]();
+ v.querySelectorAll('.fig[data-c]').forEach(f=>ro.observe(f));
+ const g2=document.getElementById('gscroll');if(g2)g2.scrollLeft=gx??g2.scrollWidth;
+ if(foc){const e=v.querySelector(`[data-p="${CSS.escape(foc)}"]`);if(e)e.focus({preventScroll:true})}
+ saveUI()}
+
+/* ---------- events ---------- */
+function setPath(p,val){const k=p.split('.');if(k[0]==='years')ensureYear(k[1]);let o=D;for(let i=0;i<k.length-1;i++){if(o[k[i]]==null)o[k[i]]=/^\d+$/.test(k[i+1])&&k[0]!=='years'?[]:{};o=o[k[i]]}o[k[k.length-1]]=val}
+let rq=0;const later=()=>{cancelAnimationFrame(rq);rq=requestAnimationFrame(render)};
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='pal'){ui.pal=t.value;later();return}
+ if(t.id==='impf'){const f=t.files[0];if(!f)return;f.text().then(doImport);return}
+ if(t.dataset.u){const k=t.dataset.u;ui[k]=t.type==='checkbox'?t.checked:+t.value;later();return}
+ if(!t.dataset.p)return;let v;if(t.type==='checkbox')v=t.checked;else if(t.type==='text'||t.dataset.s)v=t.value.trim();else v=num(t.value);
+ setPath(t.dataset.p,v);if(t.dataset.p.startsWith('assets.snaps')&&t.dataset.p.endsWith('.d'))D.assets.snaps.sort((a,b)=>PI(a.d)-PI(b.d));save();later()});
+function doImport(txt){try{const d=JSON.parse(txt);if(!d||!d.years)throw 0;D=fix(d);save();closeOv();render();toast('已匯入')}catch(e){toast('格式不對，請貼上匯出的 JSON')}}
+function closeOv(){document.getElementById('ov').classList.remove('on')}
+function openData(){const j=JSON.stringify(D);document.getElementById('ovb').innerHTML=`<h2>資料備份／匯入</h2><p class="hint">資料只存在這個瀏覽器。換手機或清除瀏覽資料前，請先匯出備份（可存到雲端硬碟）。</p>
+ <h3>匯出</h3><textarea readonly id="expt">${esc(j)}</textarea><div class="btns"><button class="b p" data-a="copy">複製 JSON</button><button class="b" data-a="dl">下載 .json</button></div>
+ <h3>匯入</h3><input type="file" id="impf" accept=".json,application/json"><textarea id="impt" placeholder="或把 JSON 貼在這裡" style="margin-top:8px"></textarea>
+ <div class="btns"><button class="b p" data-a="imp">匯入貼上的內容</button>${SEED?'<button class="b" data-a="reseed">還原成原始試算表資料</button>':''}<button class="b" data-a="close">關閉</button></div>`;document.getElementById('ov').classList.add('on')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b){if(e.target.id==='ov')closeOv();return}const a=b.dataset.a,i=+b.dataset.i;
+ const A={
+ tab:()=>{ui.tab=b.dataset.v;ui.sub=SUBS[ui.tab][0][0]},sub:()=>{ui.sub=b.dataset.v;window.scrollTo({top:0})},
+ cat:()=>{const c=b.dataset.v,s=new Set(D.plan.cats);b.checked?s.add(c):s.delete(c);D.plan.cats=[...s]},
+ 'rec-prev':()=>{document.querySelectorAll('[data-prev]').forEach(x=>{if(x.value===''&&x.dataset.prev!=='')x.value=x.dataset.prev});return 1},
+ 'rec-save':()=>{const y=+ui.ry,m=+ui.rm,e=ensureYear(y);for(const [k] of REC){const v=num(document.getElementById('r_'+k).value);e[k][m-1]=v}toast(`已儲存 ${y}/${m}`)},
+ fill:()=>{const e=ensureYear(ui.ey),k=b.dataset.k;for(let j=1;j<12;j++)if(num(e[k][j])==null&&num(e[k][j-1])!=null)e[k][j]=e[k][j-1]},
+ 'add-grade':()=>{const g=gradeAt(CY,CM)||{g:8,s:1};D.grades.push({d:ymS(CY+1,9),g:g.g,s:Math.min(g.s+1,(PTS[g.g]||[]).length),note:'計畫'})},'del-grade':()=>D.grades.splice(i,1),
+ 'add-rate':()=>{const rs=D.rates.slice().sort((a,b)=>PI(a.d)-PI(b.d)),l=rs[rs.length-1];D.rates.push({d:ymS(CY+1,1),r:l?l.r.slice():[0,0,0,0],note:''})},'del-rate':()=>{if(D.rates.length>1)D.rates.splice(i,1)},
+ 'add-snap':()=>{const ss=snaps(),l=ss[ss.length-1];let d;if(l){const q=P(l.d),t=fromI(I(q.y,q.m)+3);d=`${t.y+1911}/${String(t.m).padStart(2,'0')}`}else d=`${CY+1911}/${String(CM).padStart(2,'0')}`;D.assets.snaps.push({d,fx:l?l.fx:31,v:l?{...l.v}:{}})},
+ 'del-snap':()=>D.assets.snaps.splice(i,1),
+ 'add-acc':()=>D.assets.accounts.push({id:'a'+Date.now().toString(36),cat:'投資',name:'新帳戶',item:'',cur:'TWD'}),'del-acc':()=>D.assets.accounts.splice(i,1),
+ 'add-dca':()=>D.dca.push({name:'新標的',cur:'TWD',amt:0}),'del-dca':()=>D.dca.splice(i,1),
+ data:()=>{openData();return 1},close:()=>{closeOv();return 1},
+ copy:()=>{navigator.clipboard.writeText(JSON.stringify(D)).then(()=>toast('已複製'),()=>{const t=document.getElementById('expt');t.select();toast('請長按全選後複製')});return 1},
+ dl:()=>{try{const u=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=`薪資退休備份_${CY}${String(CM).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}.json`;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}catch(x){toast('此環境無法下載，請用複製')}return 1},
+ imp:()=>{doImport(document.getElementById('impt').value);return 1},
+ reseed:()=>{D=fix(JSON.parse(JSON.stringify(SEED)));closeOv();toast('已還原')}};
+ if(!A[a])return;const r=A[a]();if(r)return;if(!['tab','sub'].includes(a))save();render()});
+render();
+}
+</script>
+</body>
+</html>
