@@ -106,7 +106,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;backgr
 
 <script>
 {
-const K='salaryRetire.v1',UK='salaryRetire.ui',APPV='網頁 v3.0（2026-12-11）';
+const K='salaryRetire.v1',UK='salaryRetire.ui',APPV='網頁 v3.1（2026-12-11）';
 const SEED=/*SEED*/null;
 const now=new Date(),CY=now.getFullYear()-1911,CM=now.getMonth()+1;
 function rng(a,s,n){return Array.from({length:n},(_,i)=>a+s*i)}
@@ -152,7 +152,7 @@ function stats(){if(ST)return ST;const ys=Object.keys(D.years).map(Number).filte
  ST={from:ys.map(o=>o.y),otR:av(o=>o.sal?o.ot/o.sal:0),mulAuto:av(o=>o.jul?o.bonus/o.jul:0),int:av(o=>o.int),daily:av(o=>o.daily),cj:av(o=>o.cj),leave:av(o=>o.leave),js:av(o=>o.js),lz:av(o=>o.lz),gift:av(o=>o.gift),teller:av(o=>o.teller),fee:av(o=>o.fee),taxR:av(o=>o.cash?o.tax/o.cash:0)};
  ST.mul=num(D.cfg.bonusMul)??ST.mulAuto;return ST}
 function rateAt(y,m,sup){const t=I(y,m);const rs=D.rates.slice().sort((a,b)=>PI(a.d)-PI(b.d));let c=rs[0];for(const r of rs)if(PI(r.d)<=t)c=r;if(!c)return[0,0,0,0];
- const f=y>CY?(1+(+D.cfg.rateG||0)/100)**(y-CY):1;return(sup&&c.rs&&c.rs.length?c.rs:c.r).map(v=>+v*f)}
+ const f=(1+(+D.cfg.rateG||0)/100)**Math.max(0,y-Math.max(CY,P(c.d).y+1));return(sup&&c.rs&&c.rs.length?c.rs:c.r).map(v=>+v*f)}
 const amt=(p,r)=>Math.round(Math.min(p,200)*r[0]+Math.max(0,Math.min(p,600)-200)*r[1]+Math.max(0,Math.min(p,1200)-600)*r[2]+Math.max(0,p-1200)*r[3]);
 function gradeAt(y,m){const t=I(y,m);const es=D.grades.map(e=>({...e,i:PI(e.d)})).filter(e=>e.i<=t&&PT()[+e.g]).sort((a,b)=>a.i-b.i);const e=es[es.length-1];if(!e)return null;
  let s=+e.s||1;const g=+e.g;if(D.cfg.autoStep)for(let yy=P(e.d).y;yy<=y;yy++){const si=I(yy,9);if(si>e.i&&si<=t)s++}
@@ -240,7 +240,7 @@ function vOverview(){const yrs=ovYears(),s=stats();
  <section class="pn"><h2>年度明細</h2><p class="hint">點「月薪／獎金」或各子頁籤修改數字，這裡自動彙整。</p>${h}</section>
  <section class="pn"><h2>預估假設</h2><p class="hint">取 ${s.from.length?s.from.join('、'):'（尚無完整年度）'} 年平均。這些假設同時影響「退休規劃」。</p><div class="grid2">
  ${fld('超額獎金倍數（× 7月月薪）','cfg.bonusMul',D.cfg.bonusMul,`自動：${s.mulAuto.toFixed(2)} 個月`,s.mulAuto.toFixed(2))}
- ${fld('薪點每年調幅 %','cfg.rateG',D.cfg.rateG,`${CY+1} 年起逐年套用`)}
+ ${fld('薪點每年調幅 %','cfg.rateG',D.cfg.rateG,`最新折合率生效的隔年之後才開始套用`)}
  <div class="fld"><span>加班費／月薪比</span><b>${(s.otR*100).toFixed(1)}%</b><small>預扣稅率約 ${(s.taxR*100).toFixed(2)}%</small></div>
  <label class="ck"><input type="checkbox" data-p="cfg.autoStep" ${D.cfg.autoStep?'checked':''}>每年 9 月自動右加一級</label></div></section>`}
 
