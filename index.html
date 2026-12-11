@@ -110,18 +110,20 @@ const K='salaryRetire.v1',UK='salaryRetire.ui';
 const SEED=/*SEED*/null;
 const now=new Date(),CY=now.getFullYear()-1911,CM=now.getMonth()+1;
 function rng(a,s,n){return Array.from({length:n},(_,i)=>a+s*i)}
-const PTS={15:[2100,2145,2190,2235,2280],14:[1840,1900,1960,2020,2080],13:rng(1620,50,9),12:rng(1400,45,13),11:rng(1205,40,15),10:rng(1030,35,15),9:rng(900,30,15),8:rng(780,25,15),7:rng(660,20,15),6:[550,570,590,610,630,650,670,690,710,730,750,775,800,825,850],5:[480,495,510,525,540,555,570,585,600,615,630,650,670,690,710]};
+const PT=()=>D.pts||{};
 const TT={15:'副總經理、總稽核',14:'處長、部經理',13:'副處長、分行經理',12:'副處長、高級襄理',11:'科長、中級襄理',10:'初級襄理、初級專員',9:'領組',8:'高級辦事員',7:'中級辦事員',6:'初級辦事員',5:'助理辦事員'};
-const RATES=[['107/01',[75.22,69.8,53.28,60.18]],['108/01',[76.01,70.59,56.38,63.99]],['109/01',[76.8,71.38,59.48,67.79]],['110/01',[79.11,73.52,61.26,69.82]],['112/01',[83.07,77.2,64.32,73.3]],['114/03',[86.3928,80.288,66.8928,76.232]]].map(([d,r])=>({d,r,note:''}));
 const CATS=['投資','存款','保險','海外券商'];
-const DEF=()=>({v:2,years:{},grades:[],rates:JSON.parse(JSON.stringify(RATES)),assets:{accounts:[],snaps:[]},dca:[],
+const DEF=()=>({v:3,years:{},grades:[],rates:[],pts:{},assets:{accounts:[],snaps:[]},dca:[],
  cfg:{birth:'75/01',hire:'110/01',military:0,retire:'135/01',autoStep:true,rateG:2,bonusMul:null},
  plan:{ret:6,mode:'rate',saveRate:30,dcaG:3,target:25000000,wd:4,cats:CATS.slice(),pensionIn:false,finalSal:null,ot:null,leaveAnnual:null,baoPay:57220,mutual:150000,gbMonths:null,spend:60000,infl:2}});
 let D=null;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
 if(!D)D=SEED?JSON.parse(JSON.stringify(SEED)):DEF();
-function fix(d){const b=DEF();for(const k in b)if(d[k]==null)d[k]=b[k];d.cfg={...b.cfg,...d.cfg};d.plan={...b.plan,...d.plan};d.assets.accounts=d.assets.accounts||[];d.assets.snaps=d.assets.snaps||[];return d}
+function fix(d){const b=DEF();for(const k in b)if(d[k]==null)d[k]=b[k];d.cfg={...b.cfg,...d.cfg};d.plan={...b.plan,...d.plan};d.assets.accounts=d.assets.accounts||[];d.assets.snaps=d.assets.snaps||[];d.pts=d.pts||{};return d}
 fix(D);
-if((D.v||1)<2){if(+D.plan.ret===5)D.plan.ret=6;D.v=2;try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}}
+if((D.v||1)<2){if(+D.plan.ret===5)D.plan.ret=6;D.v=2}
+if(D.v<3){if(SEED){if(!Object.keys(D.pts).length)D.pts=SEED.pts;mergeRates(SEED.rates)}D.v=3}
+try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}
+function mergeRates(rs){for(const r of rs||[]){const k=D.rates.findIndex(x=>x.d===r.d);if(k<0)D.rates.push(r);else D.rates[k]=r}}
 let ui={tab:'sal',sub:'ov',ry:CY,rm:CM,ey:CY,showProj:true,rs:-1};
 try{ui={...ui,...JSON.parse(localStorage.getItem(UK)||'{}')}}catch(e){}
 function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('無法儲存到瀏覽器，請記得匯出備份')}}
@@ -149,13 +151,13 @@ function stats(){if(ST)return ST;const ys=Object.keys(D.years).map(Number).filte
  const av=f=>ys.length?ys.reduce((s,o)=>s+f(o),0)/ys.length:0;
  ST={from:ys.map(o=>o.y),otR:av(o=>o.sal?o.ot/o.sal:0),mulAuto:av(o=>o.jul?o.bonus/o.jul:0),int:av(o=>o.int),daily:av(o=>o.daily),cj:av(o=>o.cj),leave:av(o=>o.leave),js:av(o=>o.js),lz:av(o=>o.lz),gift:av(o=>o.gift),teller:av(o=>o.teller),fee:av(o=>o.fee),taxR:av(o=>o.cash?o.tax/o.cash:0)};
  ST.mul=num(D.cfg.bonusMul)??ST.mulAuto;return ST}
-function rateAt(y,m){const t=I(y,m);const rs=D.rates.slice().sort((a,b)=>PI(a.d)-PI(b.d));let c=rs[0];for(const r of rs)if(PI(r.d)<=t)c=r;if(!c)return[0,0,0,0];
- const f=y>CY?(1+(+D.cfg.rateG||0)/100)**(y-CY):1;return c.r.map(v=>+v*f)}
+function rateAt(y,m,sup){const t=I(y,m);const rs=D.rates.slice().sort((a,b)=>PI(a.d)-PI(b.d));let c=rs[0];for(const r of rs)if(PI(r.d)<=t)c=r;if(!c)return[0,0,0,0];
+ const f=y>CY?(1+(+D.cfg.rateG||0)/100)**(y-CY):1;return(sup&&c.rs&&c.rs.length?c.rs:c.r).map(v=>+v*f)}
 const amt=(p,r)=>Math.round(Math.min(p,200)*r[0]+Math.max(0,Math.min(p,600)-200)*r[1]+Math.max(0,Math.min(p,1200)-600)*r[2]+Math.max(0,p-1200)*r[3]);
-function gradeAt(y,m){const t=I(y,m);const es=D.grades.map(e=>({...e,i:PI(e.d)})).filter(e=>e.i<=t&&PTS[+e.g]).sort((a,b)=>a.i-b.i);const e=es[es.length-1];if(!e)return null;
+function gradeAt(y,m){const t=I(y,m);const es=D.grades.map(e=>({...e,i:PI(e.d)})).filter(e=>e.i<=t&&PT()[+e.g]).sort((a,b)=>a.i-b.i);const e=es[es.length-1];if(!e)return null;
  let s=+e.s||1;const g=+e.g;if(D.cfg.autoStep)for(let yy=P(e.d).y;yy<=y;yy++){const si=I(yy,9);if(si>e.i&&si<=t)s++}
- return{g,s:Math.min(s,PTS[g].length)}}
-function projSal(y,m){const gs=gradeAt(y,m);return gs?amt(PTS[gs.g][gs.s-1],rateAt(y,m)):0}
+ return{g,s:Math.min(s,PT()[g].length),sup:!!e.sup&&g>=9}}
+function projSal(y,m){const gs=gradeAt(y,m);return gs?amt(PT()[gs.g][gs.s-1],rateAt(y,m,gs.sup)):0}
 function salAt(y,m){const v=D.years[y]&&D.years[y].sal?num(D.years[y].sal[m-1]):null;return v??projSal(y,m)}
 const PC={};
 function proj(y){if(PC[y])return PC[y];const s=stats();const sal=[];for(let m=1;m<=12;m++)sal.push(salAt(y,m));const S=sum(sal);
@@ -252,7 +254,7 @@ function vRecord(){const y=+ui.ry,m=+ui.rm,d=D.years[y]||{},pv=m>1?(D.years[y]||
  ${REC.map(([k,l])=>`<span>${l.replace('（扣）','')}</span>${MN.map((_,i)=>`<i class="${e&&num((e[k]||[])[i])!=null?'on':''}"></i>`).join('')}`).join('')}</div>
  <p class="note">年度獎金（考核、績效、績優、禮券…）在「月薪／獎金」頁；休假獎金在「不休假」頁。</p></section>`;return h}
 
-const BF=[['kh','考核獎金','7月發，考甲1個月／考乙0.5個月'],['jy','基本經營績效獎金','8月初，全行一致'],['jyM','經營績效月數','只記錄，例 2.44'],['jy2','各單位績優獎金','8月中（大秘）'],['ts','特殊績效獎金','8月底（小秘）'],['cj','春節慰問金',''],['js','晉級／晉升差額補發',''],['lz','理專累積業績獎金',''],['gift','端午中秋禮券','計入年薪，不計 cash'],['daily','日常補助款',''],['tax','預扣所得稅＋補充保費','扣除項']];
+const BF=[['kh','考核獎金','7月發，考甲1個月／考乙0.5個月'],['jy','基本經營績效獎金','8月初，全行一致'],['jyM','經營績效月數','只記錄，例 2.44'],['jy2','各單位績優獎金','8月中（大秘）'],['ts','特殊績效獎金','8月底（小秘）'],['cj','春節慰問金',''],['js','晉級／晉升／調薪差額補發',''],['lz','理專累積業績獎金',''],['gift','端午中秋禮券','計入年薪，不計 cash'],['daily','日常補助款',''],['tax','預扣所得稅＋補充保費','扣除項']];
 function vYear(){const y=+ui.ey,e=D.years[y]||{},b=e.b||{},a=act(y)||{};
  return`<section class="pn"><h2>${y} 年 月薪與獎金</h2><div class="grid2"><label class="fld"><span>年度</span><select data-u="ey">${yearOpts(y,Math.min(...dataYears())-1,CY+1)}</select></label></div>
  <h3>每月月薪（本俸＋專業加給）</h3><div class="grid2">${MN.map((n,i)=>fld(n,`years.${y}.sal.${i}`,(e.sal||[])[i],'',f0(projSal(y,i+1)))).join('')}</div>
@@ -278,24 +280,24 @@ function vLeave(){const r=R(),rows=[];for(let y=107;y<=Math.max(r.y,CY);y++){con
  <div class="note"><b>規則</b>　14 天內有休，一天補助 $1,200（14 天共 $16,800）；超過 14 天的部分有休一天 $600；沒休的天數一天給月薪 ÷ 30，約 12 月底入帳。<br><b>策略</b>　14 天外的假，休一天只拿 $600，不休可拿日薪（例：8-1 一天 $1,875），每休一天少約 $1,275。隔年若會升等，可把假留到隔年再換錢；但遞延的假若被要求先休完，只剩 $600。</div></section>`}
 
 function vTable(){const rs=D.rates.map((r,i)=>({...r,i})).sort((a,b)=>PI(a.d)-PI(b.d));const sel=rs.find(r=>r.i===ui.rs)||rs[rs.length-1];const g=gradeAt(CY,CM);
- let t=`<div class="scroll"><table><thead><tr><th>生效</th><th>200點以下</th><th>201–600</th><th>601–1200</th><th>1201以上</th><th>備註</th><th></th></tr></thead><tbody>`;
- for(const r of rs)t+=`<tr><td>${inp(`rates.${r.i}.d`,r.d,'d','text')}</td>${[0,1,2,3].map(j=>`<td>${inp(`rates.${r.i}.r.${j}`,r.r[j])}</td>`).join('')}<td>${inp(`rates.${r.i}.note`,r.note,'w','text')}</td><td><button class="b x" data-a="del-rate" data-i="${r.i}">刪除</button></td></tr>`;
+ let t=`<div class="scroll"><table><thead><tr><th>生效</th><th>非主管 ≤200</th><th>201–600</th><th>601–1200</th><th>≥1201</th><th>主管 ≤200</th><th>201–600</th><th>601–1200</th><th>≥1201</th><th>備註</th><th></th></tr></thead><tbody>`;
+ for(const r of rs)t+=`<tr><td>${inp(`rates.${r.i}.d`,r.d,'d','text')}</td>${[0,1,2,3].map(j=>`<td>${inp(`rates.${r.i}.r.${j}`,r.r[j])}</td>`).join('')}${[0,1,2,3].map(j=>`<td>${inp(`rates.${r.i}.rs.${j}`,(r.rs||[])[j])}</td>`).join('')}<td>${inp(`rates.${r.i}.note`,r.note,'w','text')}</td><td><button class="b x" data-a="del-rate" data-i="${r.i}">刪除</button></td></tr>`;
  t+=`</tbody></table></div><div class="btns"><button class="b" data-a="add-rate">新增一組薪點折合率</button></div>`;
- const r=sel?sel.r.map(Number):[0,0,0,0];let m=`<div class="scroll"><table><thead><tr><th>職等</th>${rng(1,1,15).map(i=>`<th>${i}級</th>`).join('')}</tr></thead><tbody>`;
- for(let k=15;k>=5;k--)m+=`<tr><td>${k} ${TT[k]}</td>${rng(0,1,15).map(i=>{const p=PTS[k][i];if(p==null)return'<td></td>';const c=g&&g.g===k&&g.s===i+1;return`<td class="${c?'cur':''}" title="${p}點">${f0(amt(p,r))}<br><small style="color:var(--mu)">${p}點</small></td>`}).join('')}</tr>`;
+ const r=sel?sel.r.map(Number):[0,0,0,0],rsv=sel&&sel.rs&&sel.rs.length===4?sel.rs.map(Number):null,PX=PT();let m=`<div class="scroll"><table><thead><tr><th>職等</th>${rng(1,1,15).map(i=>`<th>${i}級</th>`).join('')}</tr></thead><tbody>`;
+ for(let k=15;k>=5;k--){if(!PX[k])continue;m+=`<tr><td>${k} ${TT[k]}</td>${rng(0,1,15).map(i=>{const p=PX[k][i];if(p==null)return'<td></td>';const c=g&&g.g===k&&g.s===i+1;return`<td class="${c?'cur':''}" title="${p}點">${f0(amt(p,r))}${k>=9&&rsv?`<br><small>主管 ${f0(amt(p,rsv))}</small>`:''}<br><small style="color:var(--mu)">${p}點</small></td>`}).join('')}</tr>`}
  m+='</tbody></table></div>';
  return`<section class="pn"><h2>薪點折合率</h2><p class="hint">薪點分段計算。調薪時新增一列（例如 116/01），推估就會自動改用。</p>${t}</section>
- <section class="pn"><h2>職員薪給表</h2><p class="hint">外框＝目前職等級${g?`（${g.g}-${g.s}）`:''}。8 職等每年右加 25 點、9 職等 30 點、10 職等 35 點。</p>
+ ${Object.keys(PX).length?'':'<p class="note"><b>尚未載入薪點表</b>　薪給表是內部文件，所以沒有放在網頁程式裡。請到右上角「資料備份／匯入」匯入你的資料檔或薪給表 JSON。</p>'}<section class="pn"><h2>職員薪給表</h2><p class="hint">外框＝目前職等級${g?`（${g.g}-${g.s}）`:''}。9 職等以上上列為非主管、下列「主管」為主管職位薪額。8 職等每年右加 25 點、9 職等 30 點、10 職等 35 點。</p>
  <div class="grid2"><label class="fld"><span>套用折合率</span><select data-u="rs">${rs.map(x=>`<option value="${x.i}" ${x===sel?'selected':''}>${esc(x.d)} 起</option>`).join('')}</select></label></div>${m}</section>`}
 
 function vPromo(){const es=D.grades.map((e,i)=>({...e,i})).sort((a,b)=>PI(a.d)-PI(b.d)),r=R();
- let h=`<div class="scroll"><table><thead><tr><th>年月</th><th>職等</th><th>級</th><th>備註</th><th>當時月薪</th><th></th></tr></thead><tbody>`;
- for(const e of es){const q=P(e.d);h+=`<tr><td>${inp(`grades.${e.i}.d`,e.d,'d','text')}</td><td>${inp(`grades.${e.i}.g`,e.g,'s')}</td><td>${inp(`grades.${e.i}.s`,e.s,'s')}</td><td>${inp(`grades.${e.i}.note`,e.note,'w','text')}</td><td>${f0(salAt(q.y,q.m))}</td><td><button class="b x" data-a="del-grade" data-i="${e.i}">刪除</button></td></tr>`}
+ let h=`<div class="scroll"><table><thead><tr><th>年月</th><th>職等</th><th>級</th><th>主管</th><th>備註</th><th>當時月薪</th><th></th></tr></thead><tbody>`;
+ for(const e of es){const q=P(e.d);h+=`<tr><td>${inp(`grades.${e.i}.d`,e.d,'d','text')}</td><td>${inp(`grades.${e.i}.g`,e.g,'s')}</td><td>${inp(`grades.${e.i}.s`,e.s,'s')}</td><td><input type="checkbox" style="width:22px;height:22px;min-height:0" data-p="grades.${e.i}.sup" ${e.sup?'checked':''} aria-label="主管職"></td><td>${inp(`grades.${e.i}.note`,e.note,'w','text')}</td><td>${f0(salAt(q.y,q.m))}</td><td><button class="b x" data-a="del-grade" data-i="${e.i}">刪除</button></td></tr>`}
  h+=`</tbody></table></div><div class="btns"><button class="b" data-a="add-grade">新增升等／晉級</button></div>`;
  let p=`<div class="scroll"><table><thead><tr><th>年度</th><th>年齡</th><th>年資</th><th>12月職等級</th><th>12月月薪</th><th>預估年薪</th><th>預估 net</th></tr></thead><tbody>`;
  for(let y=CY;y<=r.y;y++){const g=gradeAt(y,12),o=best(y);p+=`<tr><td>${y}</td><td>${age(y,12)}</td><td>${ys(svc(y,12))}</td><td>${g?g.g+'-'+g.s:'–'}</td><td>${f0(salAt(y,12))}</td><td>${f0(o.total)}</td><td>${f0(o.net)}</td></tr>`}
  p+='</tbody></table></div>';
- return`<section class="pn"><h2>升等與晉級紀錄</h2><p class="hint">記下每次職等或級數變動的年月。也可以先填未來計畫（例如 118/11 升 9 職等 1 級），退休推估會照著走。</p>${h}
+ return`<section class="pn"><h2>升等與晉級紀錄</h2><p class="hint">記下每次職等或級數變動的年月。也可以先填未來計畫（例如 118/11 升 9 職等 1 級），退休推估會照著走。9 職等以上擔任主管，勾「主管」就會用主管折合率。</p>${h}
  <label class="ck"><input type="checkbox" data-p="cfg.autoStep" ${D.cfg.autoStep?'checked':''}>最後一筆之後，每年 9 月自動右加一級（到該職等最高級為止）</label>
  <p class="note">升等年的隔年不右加、獎勵右加後隔年不右加等例外，請直接新增一筆把級數改回來。</p></section>
  <section class="pn"><h2>職涯推估到退休（${r.y}/${r.m}）</h2>${p}</section>`}
@@ -391,7 +393,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.u){const k=t.dataset.u;ui[k]=t.type==='checkbox'?t.checked:+t.value;later();return}
  if(!t.dataset.p)return;let v;if(t.type==='checkbox')v=t.checked;else if(t.type==='text'||t.dataset.s)v=t.value.trim();else v=num(t.value);
  setPath(t.dataset.p,v);if(t.dataset.p.startsWith('assets.snaps')&&t.dataset.p.endsWith('.d'))D.assets.snaps.sort((a,b)=>PI(a.d)-PI(b.d));save();later()});
-function doImport(txt){try{const d=JSON.parse(txt);if(!d||!d.years)throw 0;D=fix(d);save();closeOv();render();toast('已匯入')}catch(e){toast('格式不對，請貼上匯出的 JSON')}}
+function doImport(txt){try{const d=JSON.parse(txt);if(d&&d.type==='salaryTable'&&d.pts){D.pts=d.pts;mergeRates(d.rates);save();closeOv();render();toast('已更新薪給表');return}if(!d||!d.years)throw 0;D=fix(d);save();closeOv();render();toast('已匯入')}catch(e){toast('格式不對，請貼上匯出的 JSON')}}
 function closeOv(){document.getElementById('ov').classList.remove('on')}
 function openData(){const j=JSON.stringify(D);document.getElementById('ovb').innerHTML=`<h2>資料備份／匯入</h2><p class="hint">資料只存在這個瀏覽器。換手機或清除瀏覽資料前，請先匯出備份（可存到雲端硬碟）。</p>
  <h3>匯出</h3><textarea readonly id="expt">${esc(j)}</textarea><div class="btns"><button class="b p" data-a="copy">複製 JSON</button><button class="b" data-a="dl">下載 .json</button></div>
@@ -404,7 +406,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  'rec-prev':()=>{document.querySelectorAll('[data-prev]').forEach(x=>{if(x.value===''&&x.dataset.prev!=='')x.value=x.dataset.prev});return 1},
  'rec-save':()=>{const y=+ui.ry,m=+ui.rm,e=ensureYear(y);for(const [k] of REC){const v=num(document.getElementById('r_'+k).value);e[k][m-1]=v}toast(`已儲存 ${y}/${m}`)},
  fill:()=>{const e=ensureYear(ui.ey),k=b.dataset.k;for(let j=1;j<12;j++)if(num(e[k][j])==null&&num(e[k][j-1])!=null)e[k][j]=e[k][j-1]},
- 'add-grade':()=>{const g=gradeAt(CY,CM)||{g:8,s:1};D.grades.push({d:ymS(CY+1,9),g:g.g,s:Math.min(g.s+1,(PTS[g.g]||[]).length),note:'計畫'})},'del-grade':()=>D.grades.splice(i,1),
+ 'add-grade':()=>{const g=gradeAt(CY,CM)||{g:8,s:1};D.grades.push({d:ymS(CY+1,9),g:g.g,s:Math.min(g.s+1,(PT()[g.g]||[]).length),note:'計畫'})},'del-grade':()=>D.grades.splice(i,1),
  'add-rate':()=>{const rs=D.rates.slice().sort((a,b)=>PI(a.d)-PI(b.d)),l=rs[rs.length-1];D.rates.push({d:ymS(CY+1,1),r:l?l.r.slice():[0,0,0,0],note:''})},'del-rate':()=>{if(D.rates.length>1)D.rates.splice(i,1)},
  'add-snap':()=>{const ss=snaps(),l=ss[ss.length-1];let d;if(l){const q=P(l.d),t=fromI(I(q.y,q.m)+3);d=`${t.y+1911}/${String(t.m).padStart(2,'0')}`}else d=`${CY+1911}/${String(CM).padStart(2,'0')}`;D.assets.snaps.push({d,fx:l?l.fx:31,v:l?{...l.v}:{}})},
  'del-snap':()=>D.assets.snaps.splice(i,1),
