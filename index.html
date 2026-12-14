@@ -107,7 +107,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;backgr
 
 <script>
 {
-const K='salaryRetire.v1',UK='salaryRetire.ui',APPV='網頁 v3.4（2026-12-12）';
+const K='salaryRetire.v1',UK='salaryRetire.ui',APPV='網頁 v3.5（2026-12-14）';
 const SEED=/*SEED*/null;
 const now=new Date(),CY=now.getFullYear()-1911,CM=now.getMonth()+1;
 function rng(a,s,n){return Array.from({length:n},(_,i)=>a+s*i)}
@@ -307,14 +307,22 @@ function vGrid(k,title,hint,from){const ks=dataYears().filter(y=>D.years[y]&&cnt
  h+=`<tr class="em"><td>合計</td>${yrs.map(y=>`<td>${f0(sum((D.years[y]||{})[k]))}</td>`).join('')}</tr><tr><td>月平均</td>${yrs.map(y=>{const c=cnt((D.years[y]||{})[k]);return`<td>${c?f0(sum(D.years[y][k])/c):'–'}</td>`}).join('')}</tr></tbody></table></div>`;
  return`<section class="pn"><h2>${title}</h2><p class="hint">${hint}　合計自動匯入「薪資結構」。</p>${h}</section>`}
 
-function vLeave(){const r=R(),rows=[];for(let y=107;y<=Math.max(r.y,CY);y++){const e=D.years[y]||{},l=e.leave||{},E=+l.ent||0,T=num(l.taken),sal=salAt(y,12);
- const est=T==null?null:Math.min(T,14)*1200+Math.max(0,Math.min(T,E)-14)*600+Math.max(0,E-T)*sal/30;
- rows.push(`<tr><td>${y}</td><td>${ys(svc(y,11))}</td><td>${inp(`years.${y}.leave.ent`,l.ent,'s')}</td><td>${inp(`years.${y}.leave.taken`,l.taken,'s')}</td><td>${f0(Math.round(sal/30))}</td><td>${est==null?'–':f0(est)}</td><td>${inp(`years.${y}.leave.bonus`,l.bonus)}</td></tr>`)}
- const tt=sum(Object.values(D.years).map(e=>e.leave&&e.leave.bonus));
- return`<section class="pn"><h2>不休假與休假獎金</h2><p class="hint">填「已休天數」會估算當年可領金額；12 月底入帳後把實領金額填進最後一欄，就會匯入薪資結構的「休假獎金」。</p>
- <div class="scroll"><table><thead><tr><th>年度</th><th>年資（11月）</th><th>核給天數</th><th>已休天數</th><th>日薪（月薪÷30）</th><th>預估獎金</th><th>實領休假獎金</th></tr></thead><tbody>${rows.join('')}</tbody>
- <tfoot><tr class="em"><td>合計</td><td></td><td></td><td></td><td></td><td></td><td>${f0(tt)}</td></tr></tfoot></table></div>
- <div class="note"><b>規則</b>　14 天內有休，一天補助 $1,200（14 天共 $16,800）；超過 14 天的部分有休一天 $600；沒休的天數一天給月薪 ÷ 30，約 12 月底入帳。<br><b>策略</b>　14 天外的假，休一天只拿 $600，不休可拿日薪（例：8-1 一天 $1,875），每休一天少約 $1,275。隔年若會升等，可把假留到隔年再換錢；但遞延的假若被要求先休完，只剩 $600。</div></section>`}
+/* 休假補助：115 年起前 10 天每日 1,600（上限 16,000），超過 10 天每日 600；114 年（含）以前前 14 天每日 1,200、超過 600。
+   去年保留在本年休：114 年保留的照舊制（14 天內 1,200）；115 年起保留的，先補滿本年 10 天 1,600 的空額，其餘 600。未休未遞延的天數，每日以 12 月月薪 ÷ 30 換錢。 */
+function leaveCalc(y){const l=((D.years[y]||{}).leave)||{},prev=((D.years[y-1]||{}).leave)||{},E=+l.ent||0,T=num(l.taken),Dd=+l.defer||0,
+ C=num(l.carry)??(+prev.defer||0),base=y<CY?(num(((D.years[y]||{}).sal||[])[11])??projSal(y,12)):(projSal(y,12)||salAt(y,12)),dw=Math.round(base/30);if(T==null)return{E,T,C,Dd,dw,base,est:null};
+ let sub;if(y>=115){if(y-1<=114)sub=Math.min(T,10)*1600+Math.max(0,T-10)*600+Math.min(C,14)*1200+Math.max(0,C-14)*600;else{const p=T+C;sub=Math.min(p,10)*1600+Math.max(0,p-10)*600}}
+ else{const p=T+C;sub=Math.min(p,14)*1200+Math.max(0,p-14)*600}
+ const cash=Math.max(0,E-T-Dd);return{E,T,C,Dd,dw,base,sub:Math.round(sub),cash,cashAmt:cash*dw,est:Math.round(sub+cash*dw)}}
+function vLeave(){const r=R(),rows=[];for(let y=107;y<=CY+1;y++){const l=((D.years[y]||{}).leave)||{},q=leaveCalc(y),prevD=+(((D.years[y-1]||{}).leave||{}).defer)||0;
+ rows.push(`<tr${y===CY?' class="em"':''}><td>${y}</td><td>${inp(`years.${y}.leave.ent`,l.ent,'s')}</td><td>${inp(`years.${y}.leave.taken`,l.taken,'s')}</td><td><input type="number" inputmode="decimal" step="any" class="s" data-p="years.${y}.leave.carry" value="${esc(l.carry??'')}" placeholder="${prevD||''}"></td><td>${inp(`years.${y}.leave.defer`,l.defer,'s')}</td><td>${f0(q.dw)}</td><td>${q.est==null?'–':f0(q.sub)}</td><td>${q.est==null?'–':f0(q.cashAmt)}<br><small style="color:var(--mu)">${q.est==null?'':q.cash+' 天'}</small></td><td>${q.est==null?'–':'<b>'+f0(q.est)+'</b>'}</td><td>${inp(`years.${y}.leave.bonus`,l.bonus)}</td></tr>`)}
+ const tt=sum(Object.values(D.years).map(e=>e.leave&&e.leave.bonus)),c=leaveCalc(CY);
+ return`<section class="pn"><h2>${CY} 年休假獎金預估：${c.est==null?'填已休天數後顯示':f0(c.est)}</h2>
+ ${c.est==null?'':`<div class="res"><div><div class="k">休假補助（本年 ${c.T} 天${c.C?'＋去年保留 '+c.C+' 天':''}）</div><div class="v">${f0(c.sub)}</div></div><div><div class="k">未休假換錢（${c.cash} 天 × ${f0(c.dw)}）</div><div class="v">${f0(c.cashAmt)}</div></div><div class="hot"><div class="k">年底合計</div><div class="v">${f0(c.est)}</div></div>${c.Dd?`<div><div class="k">遞延到明年</div><div class="v">${c.Dd} 天</div></div>`:''}</div>`}
+ <p class="hint">日薪＝12 月月薪 ÷ 30（依升等與最新薪給表）。12 月底入帳後，把實領金額填進最後一欄，就會匯入薪資結構的「休假獎金」。「去年保留」空白時，自動帶入去年填的遞延天數。</p></section>
+ <section class="pn"><h2>歷年明細</h2><div class="scroll"><table><thead><tr><th>年度</th><th>核給</th><th>本年已休</th><th>去年保留<br>本年休</th><th>遞延到明年</th><th>日薪</th><th>休假補助</th><th>未休換錢</th><th>預估合計</th><th>實領</th></tr></thead><tbody>${rows.join('')}</tbody>
+ <tfoot><tr class="em"><td>合計</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>${f0(tt)}</td></tr></tfoot></table></div>
+ <div class="note"><b>115 年起（115/6/17 銀人資乙字第11500028821號，溯自 115/1/1）</b>　本年休假前 10 天每日 $1,600（最高 $16,000），超過 10 天每日 $600，未滿 1 日按比例。<br><b>114 年保留、115 年休</b>　14 天內仍每日 $1,200（小數無條件進位，最高 $16,800），超過 14 天 $600。<br><b>115 年起遞延的假</b>　明年要先休，明年底才領補助；先補滿明年 10 天 $1,600 的空額，其餘 $600。<br><b>未休未遞延</b>　每日月薪 ÷ 30，年底入帳。<br><b>114 年（含）以前</b>　前 14 天每日 $1,200，超過 $600。<br><b>取捨</b>　10 天以外的假，休一天拿 $600，換錢拿日薪（8-4 約 $${f0(c.dw)}），差約 $${f0(c.dw-600)}；遞延只是把這 $600 延到明年領。</div></section>`}
 
 function vTable(){const rs=D.rates.map((r,i)=>({...r,i})).sort((a,b)=>PI(a.d)-PI(b.d));const sel=rs.find(r=>r.i===ui.rs)||rs[rs.length-1];const g=gradeAt(CY,CM);
  let t=`<div class="scroll"><table><thead><tr><th>生效</th><th>非主管 ≤200</th><th>201–600</th><th>601–1200</th><th>≥1201</th><th>主管 ≤200</th><th>201–600</th><th>601–1200</th><th>≥1201</th><th>備註</th><th></th></tr></thead><tbody>`;
@@ -478,10 +486,10 @@ async function exportXlsx(){toast('正在產生 Excel…');let X;try{X=await loa
  add('年度獎金',xsheet(X,'年度獎金與補助',sub,[{h:1,cells:['年度',...BF.map(b=>b[1]),'休假獎金','借支／預支','備註']},
   ...bys.map(y=>{const e=D.years[y],b=e.b||{};return{cells:[y,...BF.map(f=>num(b[f[0]])),num((e.leave||{}).bonus),{v:e.adv,o:{w:1}},{v:e.note,o:{w:1}}]}})],[8,...BF.map(()=>12),12,40,24]));
  // 5 不休假
- const lv=[{h:1,cells:['年度','年資（11月）','核給天數','已休天數','日薪（月薪÷30）','實領休假獎金']}];
- for(let y=107;y<=Math.max(r.y,CY);y++){const l=(D.years[y]||{}).leave||{};lv.push({pjc:[y>CY,y>CY,y>CY,y>CY,y>CY,y>CY],cells:[y,ys(svc(y,11)),num(l.ent),num(l.taken),Math.round(salAt(y,12)/30),num(l.bonus)]})}
- lv.push({gap:1},{note:'14 天內有休一天 $1,200；超過 14 天有休一天 $600；沒休的天數一天給月薪 ÷ 30，約 12 月底入帳。'});
- add('不休假',xsheet(X,'不休假與休假獎金',sub,lv,[8,14,10,10,16,14]));
+ const lv=[{h:1,cells:['年度','核給','本年已休','去年保留本年休','遞延到明年','日薪','休假補助','未休換錢','預估合計','實領']}];
+ for(let y=107;y<=CY+1;y++){const l=(D.years[y]||{}).leave||{},q=leaveCalc(y),f=y>CY;lv.push({pjc:Array(10).fill(f),cells:[y,num(l.ent),num(l.taken),q.C||null,num(l.defer),q.dw,q.est==null?null:q.sub,q.est==null?null:q.cashAmt,q.est,num(l.bonus)]})}
+ lv.push({gap:1},{note:'115 年起：本年休假前 10 天每日 1,600（最高 16,000），超過 10 天每日 600；114 年保留於 115 年休者 14 天內每日 1,200；115 年起遞延的假先補滿隔年 10 天 1,600 的空額，其餘 600；未休未遞延每日月薪 ÷ 30。',hpt:46});
+ add('不休假',xsheet(X,'不休假與休假獎金',sub,lv,[8,8,10,12,12,10,12,12,12,12]));
  // 6 升等
  const pr=[{sec:'升等與晉級紀錄'},{h:1,cells:['年月','職等','級','主管','備註','當時月薪']},
   ...D.grades.slice().sort((a,b)=>PI(a.d)-PI(b.d)).map(e=>{const q=P(e.d);return{cells:[e.d,+e.g,+e.s,e.sup?'是':'',e.note||'',salAt(q.y,q.m)]}}),{gap:1},{sec:`職涯推估到退休（${ymS(r.y,r.m)}）`},
